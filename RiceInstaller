@@ -12,7 +12,7 @@ CNC=$(tput sgr0)       # Reset colors
 
 # Step banners: plain ASCII and colour only, so they still read on a bare tty.
 STEP=0
-TOTAL=15
+TOTAL=16
 
 banner() {
     clear
@@ -32,9 +32,9 @@ step() {
 # copy is downloaded, so the install always matches the code you are reading.
 dots_dir=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
 
-deps_official="base-devel bat bc brightnessctl bspwm clipcat dunst eza fastfetch feh ffmpeg fzf thunar tumbler gvfs-mtp firefox geany git imagemagick jq jgmenu kitty libwebp maim mpc mpd mpv nano xcolor ncmpcpp pamixer pacman-contrib papirus-icon-theme picom playerctl polybar lxsession python-gobject redshift rofi sxhkd xclip xdg-user-dirs xdo xdotool xsettingsd xorg-xdpyinfo xorg-xkill xorg-xprop xorg-xrandr xorg-xsetroot xorg-xwininfo xorg-xrdb zsh zsh-autosuggestions zsh-history-substring-search zsh-syntax-highlighting ttf-inconsolata ttf-jetbrains-mono ttf-jetbrains-mono-nerd ttf-terminus-nerd ttf-ubuntu-mono-nerd webp-pixbuf-loader"
+deps_official="base-devel bat bc brightnessctl bspwm clipcat dunst eza fastfetch feh ffmpeg fzf thunar tumbler gvfs-mtp git imagemagick jq jgmenu kitty libwebp maim mpv nano xcolor pamixer pacman-contrib papirus-icon-theme picom pipewire pipewire-pulse playerctl polybar lxsession python-gobject redshift rofi sxhkd wireplumber xclip xdg-user-dirs xdo xdotool xsettingsd xorg-xdpyinfo xorg-xkill xorg-xprop xorg-xrandr xorg-xsetroot xorg-xwininfo xorg-xrdb zsh zsh-autosuggestions zsh-history-substring-search zsh-syntax-highlighting ttf-inconsolata ttf-jetbrains-mono ttf-jetbrains-mono-nerd ttf-terminus-nerd ttf-ubuntu-mono-nerd webp-pixbuf-loader"
 deps_gh0stzk="gh0stzk-gtk-themes gh0stzk-cursor-qogirr gh0stzk-icons-beautyline gh0stzk-icons-candy gh0stzk-icons-catppuccin-mocha gh0stzk-icons-dracula gh0stzk-icons-glassy gh0stzk-icons-gruvbox-plus-dark gh0stzk-icons-hack gh0stzk-icons-luv gh0stzk-icons-sweet-rainbow gh0stzk-icons-tokyo-night gh0stzk-icons-vimix-white gh0stzk-icons-zafiro gh0stzk-icons-zafiro-purple"
-deps_chaotic="i3lock-color simple-mtpfs eww-git"
+deps_chaotic="i3lock-color simple-mtpfs eww-git fzf-tab-git"
 deps_aur="xwinwrap-0.9-bin pavucontrol-gtk3"
 
 # Laptops are machines with a battery; only they get power profile switching.
@@ -69,10 +69,12 @@ welcome() {
 
 ${BLD}${CGR}  Repositories${CNC}   gh0stzk-dotfiles and Chaotic-AUR
 ${BLD}${CGR}  Packages${CNC}       official, gh0stzk, Chaotic-AUR and AUR
+${BLD}${CGR}  Optional${CNC}       apps are asked, never assumed: browser, editor,
+                     music, bluetooth, NetworkManager
 ${BLD}${CGR}  Config${CNC}         copied from this checkout into ~/.config
 ${BLD}${CGR}  Backup${CNC}         optional, existing configs move to ~/.RiceBackup/<date>
 ${BLD}${CGR}  Login screen${CNC}   LightDM, themed from the active rice
-${BLD}${CGR}  Services${CNC}       MPD, the update timer, power profiles on laptops
+${BLD}${CGR}  Services${CNC}       PipeWire, MPD, the update timer, power profiles on laptops
 ${BLD}${CGR}  Shell${CNC}          zsh
 
 ${BLD}${CYE}  System changes stay in /etc/pacman.conf, /etc/lightdm, /usr/local/bin,${CNC}
@@ -598,6 +600,12 @@ configure_services() {
     picom_config="$HOME/.config/bspwm/config/picom/picom.conf"
     sleep 2
 
+    # Audio: pamixer, mpv, mpd and the bar all need a running sound server.
+    if command -v pipewire >/dev/null 2>&1; then
+        printf "%b\n" "${BLD}${CYE}Enabling the PipeWire user services...${CNC}"
+        systemctl --user enable --now pipewire.socket pipewire-pulse.socket wireplumber.service
+    fi
+
     # MPD Service Management
     if systemctl is-enabled --quiet mpd.service; then
         printf "%b\n" "${BLD}${CYE}Disabling global MPD service...${CNC}"
@@ -683,6 +691,58 @@ change_default_shell() {
         printf "%b\n\n" "${BLD}${CGR}Zsh is already your default shell!${CNC}"
     fi
     sleep 3
+}
+
+# ask_yes <question>: y/n prompt, no is the default. Returns 0 for yes.
+ask_yes() {
+    while :; do
+        printf "%b" "${BLD}${CYE}$1 ${CNC}[y/N]: "
+        read -r answer
+        case "$answer" in
+            [Yy]) return 0 ;;
+            [Nn]|"") return 1 ;;
+            *) printf " %b%bError:%b write 'y' or 'n'\n" "${BLD}" "${CRE}" "${CNC}" ;;
+        esac
+    done
+}
+
+# ask_install <question> <packages...>
+ask_install() {
+    question="$1"
+    shift
+    if ask_yes "$question"; then
+        run_package_install "Optional: $question" pacman "$*"
+    fi
+}
+
+# Nothing in the rice needs these to run, so they are asked for, not assumed.
+install_optional_apps() {
+    step "Optional applications"
+    sleep 2
+
+    ask_install "Web browser? (firefox)" firefox
+    ask_install "Text editor? (geany)" geany
+    ask_install "Music player? (mpd + ncmpcpp)" mpd ncmpcpp mpc
+
+    if ask_yes "Bluetooth? (bluez, for the bluetooth menu)"; then
+        run_package_install "Optional: Bluetooth" pacman "bluez bluez-utils"
+        if command -v bluetoothctl >/dev/null 2>&1; then
+            sudo systemctl enable --now bluetooth.service
+        fi
+    fi
+
+    if ask_yes "NetworkManager? (the bar network menu uses nmcli)"; then
+        run_package_install "Optional: NetworkManager" pacman networkmanager
+        if command -v nmcli >/dev/null 2>&1; then
+            # networkd owns the links on minimal installs; enabling both fights.
+            if systemctl is-enabled --quiet systemd-networkd; then
+                printf "%b\n\n" "${BLD}${CYE}NetworkManager installed but left disabled: systemd-networkd is managing your network.${CNC}"
+            else
+                sudo systemctl enable --now NetworkManager.service
+            fi
+        fi
+    fi
+    sleep 2
 }
 
 # Both extras are asked for, never assumed. OnlyOffice is a large download
@@ -827,6 +887,7 @@ ensure_paru
 install_packages "Installing the AUR packages" aur "$deps_aur"
 
 show_source
+install_optional_apps
 
 backup_existing_config
 install_dotfiles
