@@ -32,7 +32,7 @@ step() {
 # copy is downloaded, so the install always matches the code you are reading.
 dots_dir=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
 
-deps_official="base-devel bat bc brightnessctl bspwm clipcat dunst eza fastfetch feh ffmpeg fzf thunar tumbler gvfs-mtp git imagemagick jq jgmenu kitty libwebp maim mpv nano xcolor pamixer pacman-contrib papirus-icon-theme picom pipewire pipewire-pulse playerctl polybar lxsession python-gobject redshift rofi sxhkd wireplumber xclip xdg-user-dirs xdo xdotool xsettingsd xorg-xdpyinfo xorg-xkill xorg-xprop xorg-xrandr xorg-xsetroot xorg-xwininfo xorg-xrdb zsh zsh-autosuggestions zsh-history-substring-search zsh-syntax-highlighting ttf-inconsolata ttf-jetbrains-mono ttf-jetbrains-mono-nerd ttf-terminus-nerd ttf-ubuntu-mono-nerd webp-pixbuf-loader"
+deps_official="base-devel bat bc brightnessctl bspwm clipcat dunst eza fastfetch feh ffmpeg fzf thunar tumbler gvfs-mtp git imagemagick jq jgmenu kitty libwebp maim mpc mpd mpv nano networkmanager xcolor ncmpcpp pamixer pacman-contrib papirus-icon-theme picom pipewire pipewire-pulse playerctl polybar lxsession python-gobject redshift rofi sxhkd wireplumber xclip xdg-user-dirs xdo xdotool xsettingsd xorg-xdpyinfo xorg-xkill xorg-xprop xorg-xrandr xorg-xsetroot xorg-xwininfo xorg-xrdb zsh zsh-autosuggestions zsh-history-substring-search zsh-syntax-highlighting ttf-inconsolata ttf-jetbrains-mono ttf-jetbrains-mono-nerd ttf-terminus-nerd ttf-ubuntu-mono-nerd webp-pixbuf-loader"
 deps_gh0stzk="gh0stzk-gtk-themes gh0stzk-cursor-qogirr gh0stzk-icons-beautyline gh0stzk-icons-candy gh0stzk-icons-catppuccin-mocha gh0stzk-icons-dracula gh0stzk-icons-glassy gh0stzk-icons-gruvbox-plus-dark gh0stzk-icons-hack gh0stzk-icons-luv gh0stzk-icons-sweet-rainbow gh0stzk-icons-tokyo-night gh0stzk-icons-vimix-white gh0stzk-icons-zafiro gh0stzk-icons-zafiro-purple"
 deps_chaotic="i3lock-color simple-mtpfs eww-git fzf-tab-git"
 deps_aur="xwinwrap-0.9-bin pavucontrol-gtk3"
@@ -70,11 +70,11 @@ welcome() {
 ${BLD}${CGR}  Repositories${CNC}   gh0stzk-dotfiles and Chaotic-AUR
 ${BLD}${CGR}  Packages${CNC}       official, gh0stzk, Chaotic-AUR and AUR
 ${BLD}${CGR}  Optional${CNC}       apps are asked, never assumed: browser, editor,
-                     music, bluetooth, NetworkManager
+                     bluetooth
 ${BLD}${CGR}  Config${CNC}         copied from this checkout into ~/.config
 ${BLD}${CGR}  Backup${CNC}         optional, existing configs move to ~/.RiceBackup/<date>
 ${BLD}${CGR}  Login screen${CNC}   LightDM, themed from the active rice
-${BLD}${CGR}  Services${CNC}       PipeWire, MPD, the update timer, power profiles on laptops
+${BLD}${CGR}  Services${CNC}       PipeWire, MPD, NetworkManager, update timer
 ${BLD}${CGR}  Shell${CNC}          zsh
 
 ${BLD}${CYE}  System changes stay in /etc/pacman.conf, /etc/lightdm, /usr/local/bin,${CNC}
@@ -606,6 +606,16 @@ configure_services() {
         systemctl --user enable --now pipewire.socket pipewire-pulse.socket wireplumber.service
     fi
 
+    # NetworkManager: NetManagerDM and the bar's network menu shell out to nmcli.
+    if command -v nmcli >/dev/null 2>&1; then
+        # networkd owns the links on minimal installs; enabling both fights.
+        if systemctl is-enabled --quiet systemd-networkd; then
+            printf "%b\n" "${BLD}${CYE}NetworkManager left disabled: systemd-networkd is managing your network.${CNC}"
+        else
+            sudo systemctl enable --now NetworkManager.service
+        fi
+    fi
+
     # MPD Service Management
     if systemctl is-enabled --quiet mpd.service; then
         printf "%b\n" "${BLD}${CYE}Disabling global MPD service...${CNC}"
@@ -722,24 +732,11 @@ install_optional_apps() {
 
     ask_install "Web browser? (firefox)" firefox
     ask_install "Text editor? (geany)" geany
-    ask_install "Music player? (mpd + ncmpcpp)" mpd ncmpcpp mpc
 
     if ask_yes "Bluetooth? (bluez, for the bluetooth menu)"; then
         run_package_install "Optional: Bluetooth" pacman "bluez bluez-utils"
         if command -v bluetoothctl >/dev/null 2>&1; then
             sudo systemctl enable --now bluetooth.service
-        fi
-    fi
-
-    if ask_yes "NetworkManager? (the bar network menu uses nmcli)"; then
-        run_package_install "Optional: NetworkManager" pacman networkmanager
-        if command -v nmcli >/dev/null 2>&1; then
-            # networkd owns the links on minimal installs; enabling both fights.
-            if systemctl is-enabled --quiet systemd-networkd; then
-                printf "%b\n\n" "${BLD}${CYE}NetworkManager installed but left disabled: systemd-networkd is managing your network.${CNC}"
-            else
-                sudo systemctl enable --now NetworkManager.service
-            fi
         fi
     fi
     sleep 2
