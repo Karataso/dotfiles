@@ -608,12 +608,12 @@ configure_services() {
 
     # NetworkManager: NetManagerDM and the bar's network menu shell out to nmcli.
     if command -v nmcli >/dev/null 2>&1; then
-        # networkd owns the links on minimal installs; enabling both fights.
+        # One manager per machine: networkd and NM would fight over the links.
         if systemctl is-enabled --quiet systemd-networkd; then
-            printf "%b\n" "${BLD}${CYE}NetworkManager left disabled: systemd-networkd is managing your network.${CNC}"
-        else
-            sudo systemctl enable --now NetworkManager.service
+            printf "%b\n" "${BLD}${CYE}Switching the network from systemd-networkd to NetworkManager...${CNC}"
+            sudo systemctl disable --now systemd-networkd.service systemd-networkd.socket
         fi
+        sudo systemctl enable --now NetworkManager.service
     fi
 
     # MPD Service Management

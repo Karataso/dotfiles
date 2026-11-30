@@ -492,18 +492,18 @@ def bluetooth_get_enabled():
 def create_other_actions(client):
     """Return list of other actions that can be taken"""
     networking_enabled = client.networking_get_enabled()
-    networking_action = "Disable" if networking_enabled else "Enable"
-
     wifi_enabled = client.wireless_get_enabled()
-    wifi_action = "Disable" if wifi_enabled else "Enable"
+
+    # Monospace padding makes the [ ON ] / [ OFF ] read as a toggle column.
+    def state(label, enabled):
+        return f"{label:<12}{'[ ON  ]' if enabled else '[ OFF ]'}"
 
     bluetooth_enabled = bluetooth_get_enabled()
-    bluetooth_action = "Disable" if bluetooth_enabled else "Enable"
 
     actions = [
-        Action(f"{wifi_action} WiFi", toggle_wifi, not wifi_enabled),
+        Action(state("Wi-Fi", wifi_enabled), toggle_wifi, not wifi_enabled),
         Action(
-            f"{networking_action} Networking",
+            state("Networking", networking_enabled),
             toggle_networking,
             not networking_enabled,
         ),
@@ -511,18 +511,19 @@ def create_other_actions(client):
     if bluetooth_enabled is not None:
         actions.append(
             Action(
-                f"{bluetooth_action} Bluetooth",
+                state("Bluetooth", bluetooth_enabled),
                 toggle_bluetooth,
                 not bluetooth_enabled,
             )
         )
+    if wifi_enabled:
+        actions.append(Action("↻  Rescan networks", rescan_wifi))
     actions += [
-        Action("Launch Connection Manager", launch_connection_editor),
-        Action("Delete a Connection", delete_connection),
+        Action("⚙  Connection editor", launch_connection_editor),
+        Action("✕  Delete a connection", delete_connection),
     ]
     if wifi_enabled:
-        actions.append(Action("Rescan WiFi Networks", rescan_wifi))
-        actions.append(Action("Show WiFi password", show_wifi_password))
+        actions.append(Action("?  Show Wi-Fi password", show_wifi_password))
     return actions
 
 
