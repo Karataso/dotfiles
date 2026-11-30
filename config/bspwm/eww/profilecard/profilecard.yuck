@@ -14,13 +14,6 @@
 (defpoll UPDATES :interval "15m" `cat $HOME/.cache/Updates.txt 2>/dev/null`)
 (defpoll packages :interval "1h" "pacman -Q | wc -l")
 
-;; Weather
-(defpoll weathericon :interval "15m" "Weather icon")
-(defpoll weathercity :interval "15m" "Weather city")
-(defpoll weathertemp :interval "15m" "Weather current_temp")
-(defpoll weatherdesc :interval "15m" "Weather weather_desc")
-(defpoll weatherhex :interval "15m" "Weather hex")
-
 ;; Networking
 (defpoll net_status :interval "3s" "../eww/profilecard/scripts/Network --status")
 (defpoll net_icon :interval "3s" "../eww/profilecard/scripts/Network --icon")
@@ -59,7 +52,6 @@
           (closebtn)
           (pfp)
           (infoarch)
-          (weather)
           (system)
           (tools)
           (footer)
@@ -165,22 +157,6 @@
 							  (label :class "wm-text"
 									 :halign "start"
 									 :text wm))))))
-
-(defwidget weather[]
-  (box :orientation "h" :class "weatherboxfull" :space-evenly false
-	(box :orientation "v" :class "weatherbox" :hexpand true :space-evenly false
-      (box :orientation "h" :class "weathertop" :space-evenly false
-        (box :class "weatherdesc" :style "color: ${weatherhex ?: '#adadff'};" :halign "start" :hexpand true weatherdesc)
-        (box :class "weathertemp" :halign "end" "${weathertemp}°C")
-      )
-      (box :orientation "v" :class "weatherbot" :space-evenly false
-        (box :class "weathercity" :halign "start" :hexpand true
-			 (label :limit-width 22 :text weathercity))
-      )
-    )
-      (box :class "weathericon" :style "color: ${weatherhex ?: '#adadff'};" :halign "center" weathericon)
-  )
-)
 
 (defwidget system_progress [data icon css tip]
   (box  :class "progress"

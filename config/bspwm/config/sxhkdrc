@@ -45,7 +45,7 @@ super + w
 super + alt + a
     OpenApps --android
 
-# Host checks (updates, weather, system vars)
+# Host checks (updates, system vars)
 super + alt + i
     OpenApps --checkupdates
 

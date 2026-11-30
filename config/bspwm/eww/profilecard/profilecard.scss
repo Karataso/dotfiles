@@ -134,42 +134,6 @@
   font-size: 1rem;
 }
 
-.weatherbox {
-  background-color: $bg-alt;
-  border-radius: 0.5rem;
-  padding: 0.8rem;
-}
-
-.weathericon {
-  padding: 0 0.8rem;
-  border-radius: 0.5rem;
-  margin-left: 0.6rem;
-  background-color: $bg-alt;
-  font-size: 1.5rem;
-  font-family: "Font Awesome 6 Free Solid";
-}
-
-.weatherdesc {
-  font-size: 1.75rem;
-  font-family: "Inconsolata SemiCondensed Medium";
-  font-weight: Bold;
-}
-
-.weathertemp {
-  font-family: "Iosevka Nerd Font";
-  font-size: 1.5rem;
-  font-weight: bold;
-  color: $fg;
-}
-
-.weathercity {
-  font-size: 0.9rem;
-  margin-top: 0.2rem;
-  color: $fg;
-  font-family: Inconsolata SemiCondensed Medium;
-  font-weight: Bold;
-}
-
 .tools-main {
   padding: 0.4rem 0.6rem;
 }

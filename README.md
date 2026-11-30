@@ -50,8 +50,8 @@ saturated.
   dashboard bars and the unused polybars are gone, along with their images.
 - **kitty only.** alacritty and the "pick your terminal" selector were removed; every launcher, preview
   and floating window opens kitty.
-- **No Neovim config, no Firefox theme.** geany is the GUI editor on offer, and `nano` is installed so a
-  fresh system is never without a terminal editor.
+- **No Neovim config, no Firefox theme.** geany is the GUI code editor on offer, Zim handles notes, and
+  `nano` is installed so a fresh system is never without a terminal editor.
 - **The keybinds are layered** instead of one flat pile of `super + key`: applications on `ctrl + alt`,
   window and workspace management on `super`, session control on `super + alt`, and `alt + key` acts on
   the focused window. `alt + F1` renders the cheatsheet from `sxhkdrc`, so it cannot drift.
@@ -59,8 +59,8 @@ saturated.
   into `~/.config` is the one in this checkout. It also themes the LightDM greeter from the active rice,
   wallpaper included, so logging out does not change the picture.
 - **The installer has no ASCII zombie**, no duplicated dependency functions and no fixed waits between
-  packages. It prints `[n/15] step` banners, installs in four package batches and writes failed packages
-  to `~/missing_apps.txt`.
+  packages. It prints `[n/16] step` banners, installs in four package batches, asks before the optional
+  apps and writes failed packages, with pacman's reason, to `~/missing_apps.txt`.
 
 ## Features
 
@@ -72,14 +72,16 @@ saturated.
   [justaguylinux](https://codeberg.org/justaguylinux/).
 - **Multi-monitor** — up to four displays configured on start; reload BSPWM with `super + alt + r` after
   plugging one in.
+- **Laptop power profiles** — on a machine with a battery, a user timer switches to `performance` while
+  plugged in and `power-saver` on battery, and notifies only when the profile actually changes.
 - **Five wallpaper engines**, chosen per theme: `Random`, `CustomDir`, `Default`, `Animated` (mp4/mkv/gif
   via xwinwrap) and `Slideshow`.
 - **RiceEditor** — a small app for the current theme's visual options (borders, shadows, blur, opacity,
   animations, wallpaper engine) so you do not have to edit bash to change a corner radius.
 - **Scratchpad** — `ctrl + t` drops a terminal over whatever you are doing and puts it away again.
 - **Rofi applets** — app launcher, theme/rice selector, bar selector, wallpaper selector, network
-  manager, bluetooth, clipboard history, screenshot, power menu, Android MTP mount, password manager
-  (`pass`), tab switcher and launcher style selector.
+  manager, album downloader (`albumdown`), bluetooth, clipboard history, screenshot, power menu,
+  Android MTP mount, password manager (`pass`), tab switcher and launcher style selector.
 - **Keyboard layout with real variants** — `ctrl + alt + k` offers US, Latin American and European
   layouts including the international variants with dead keys and AltGr symbols. The choice is saved and
   re-applied on login, not lost at logout.
@@ -91,8 +93,8 @@ saturated.
 - **fastfetch, on demand.** Each rice carries its own fastfetch theme in
   `rices/<rice>/fastfetch.jsonc`, so it follows the rice like everything else. The configs come
   from [iamanuclearwarhead/fastfetch-configs](https://github.com/iamanuclearwarhead/fastfetch-configs)
-  (MIT, license kept in `LICENSES/fastfetch-configs`); `zfetch` in the launcher opens the current one in
-  a floating terminal, and it stays out of the way on shell startup unless RiceEditor's
+  (MIT, license kept in `LICENSES/fastfetch-configs`); the `fetch` applet in the bar opens the current
+  one in a floating terminal, and it stays out of the way on shell startup unless RiceEditor's
   "System info on Terminal" switch turns it on.
 
 | Power menu | Screenshot |
@@ -114,7 +116,7 @@ Applications live on `ctrl + alt`, window and workspace management on `super`, s
 | `alt` + `space` | App launcher. |
 | `super` + `space` | Theme (rice) selector. |
 | `super` + `alt` + `space` | Bar selector. |
-| `ctrl` + `alt` + `w`<br>`ctrl` + `alt` + `e`<br>`ctrl` + `alt` + `f`<br>`ctrl` + `alt` + `m` | Browser<br>File manager<br>Editor<br>Music player |
+| `ctrl` + `alt` + `w`<br>`ctrl` + `alt` + `e`<br>`ctrl` + `alt` + `f`<br>`ctrl` + `alt` + `m`<br>`ctrl` + `alt` + `d` | Browser<br>File manager<br>Editor<br>Music player<br>Album downloader |
 | `ctrl` + `alt` + `s` | Takes a screenshot. |
 | `ctrl` + `alt` + `p` | Power menu. |
 | `ctrl` + `alt` + `l` | Lock the screen. |
@@ -148,14 +150,17 @@ The installer:
 
 1. adds the gh0stzk and Chaotic-AUR repositories,
 2. installs the package lists in `RiceInstaller` (`deps_official`, `deps_gh0stzk`, `deps_chaotic`,
-   `deps_aur`) — `--needed`, so anything already present is skipped,
-3. backs up existing configs to `~/.RiceBackup/<timestamp>` (optional, asked),
-4. copies `config/*` into `~/.config` and sets up the session, the greeter and MPD,
-5. offers `chsh` to zsh,
-6. asks about two extras, both off unless you say yes: OnlyOffice, and theming the GRUB boot menu
+   `deps_aur`) — `--needed`, so anything already present is skipped — and adds
+   `power-profiles-daemon` on laptops,
+3. asks which optional apps to install (Firefox, Geany, Bluetooth), none of them by default,
+4. backs up existing configs to `~/.RiceBackup/<timestamp>` (optional, asked),
+5. copies `config/*` into `~/.config` and sets up the session, the greeter, MPD, PipeWire and
+   NetworkManager (switching off `systemd-networkd` first if it owns the links),
+6. offers `chsh` to zsh,
+7. asks about two extras, both off unless you say yes: OnlyOffice, and theming the GRUB boot menu
    with [Vimix](https://github.com/kalax2/grub2-theme-vimix) (it writes `/etc/default/grub`, keeping a
    `.bak`, then runs `grub-mkconfig`),
-7. offers a reboot.
+8. offers a reboot.
 
 Any package that fails twice is listed in `~/missing_apps.txt`.
 
