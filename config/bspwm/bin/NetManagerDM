@@ -376,11 +376,12 @@ def dmenu_pass(command, color):
     return ["-P"] if dm_patch else ["-nb", color, "-nf", color]
 
 
-def dmenu_cmd(prompt, active_lines=None):
+def dmenu_cmd(prompt, active_lines=None, message=None):
     """Parse config.ini for menu options
 
     Args: args - prompt: prompt to show
                  active_lines: list of line numbers to tag as active
+                 message: pango-markup text shown below the prompt (rofi only)
     Returns: command invocation (as a list of strings) for example
                 ["dmenu", "-p", "<prompt>", "-i"]
 
@@ -412,6 +413,8 @@ def dmenu_cmd(prompt, active_lines=None):
         if cmd_base == "wofi" and active_lines:
             # add '-q' to prevent tag name and properties of pango markup from searchable
             command.extend(["-m", "-q"])
+    if message and cmd_base == "rofi":
+        command.extend(["-mesg", message])
     # Passphrase prompts
     obscure = CONF.getboolean("dmenu_passphrase", "obscure", fallback=False)
     if prompt == "Passphrase" and obscure is True:
@@ -490,7 +493,11 @@ def bluetooth_get_enabled():
 
 
 def create_other_actions(client):
-    """Return list of other actions that can be taken"""
+    """Return (toggles, commands) lists of actions that can be taken
+
+    Toggles go above the network list, commands below it, so the switches
+    read as a header and the whole list stays one screen.
+    """
     networking_enabled = client.networking_get_enabled()
     wifi_enabled = client.wireless_get_enabled()
 
@@ -500,8 +507,8 @@ def create_other_actions(client):
 
     bluetooth_enabled = bluetooth_get_enabled()
 
-    actions = [
-        Action(state("Wi-Fi", wifi_enabled), toggle_wifi, not wifi_enabled),
+    toggles = [
+        Action(state("󰖩  Wi-Fi", wifi_enabled), toggle_wifi, not wifi_enabled),
         Action(
             state("Networking", networking_enabled),
             toggle_networking,
@@ -509,22 +516,23 @@ def create_other_actions(client):
         ),
     ]
     if bluetooth_enabled is not None:
-        actions.append(
+        toggles.append(
             Action(
                 state("Bluetooth", bluetooth_enabled),
                 toggle_bluetooth,
                 not bluetooth_enabled,
             )
         )
+    commands = []
     if wifi_enabled:
-        actions.append(Action("↻  Rescan networks", rescan_wifi))
-    actions += [
+        commands.append(Action("↻  Rescan networks", rescan_wifi))
+    commands += [
         Action("⚙  Connection editor", launch_connection_editor),
         Action("✕  Delete a connection", delete_connection),
     ]
     if wifi_enabled:
-        actions.append(Action("?  Show Wi-Fi password", show_wifi_password))
-    return actions
+        commands.append(Action("?  Show Wi-Fi password", show_wifi_password))
+    return toggles, commands
 
 
 def rescan_wifi():
@@ -680,7 +688,7 @@ def process_ap(nm_ap, is_active, adapter):
             LOOP.run()
         else:
             if ap_security(nm_ap) != "--":
-                password = get_passphrase()
+                password = get_passphrase(ssid_to_utf8(nm_ap))
             else:
                 password = ""
             set_new_connection(nm_ap, password, adapter)
@@ -746,15 +754,28 @@ def create_ap_actions(aps, active_ap, active_connection, adapter):  # noqa pylin
     secs = [ap_security(ap) for ap in aps]
     max_len_sec = max([len(sec) for sec in secs]) if secs else 0
 
+    # A saved profile means connecting needs no password prompt.
+    wifi_conns = [
+        c
+        for c in CONNS
+        if c.get_setting_wireless() is not None
+        and conn_matches_adapter(c, adapter)
+    ]
+
     ap_actions = []
 
     if CONF.getboolean("dmenu", "compact", fallback=False):
-        format = CONF.get("dmenu", "format", fallback="{name}  {sec}  {bars}")
+        format = CONF.get(
+            "dmenu", "format", fallback="{name}  {pct}  {sec}  {bars}"
+        )
     else:
         format = CONF.get(
             "dmenu",
             "format",
-            fallback="{name:<{max_len_name}s}  {sec:<{max_len_sec}s} {bars:>4}",
+            fallback=(
+                "{known} {name:<{max_len_name}s}  {bars:>4} {pct:>4}"
+                "  {sec:<{max_len_sec}s}"
+            ),
         )
 
     for nm_ap, name, sec in zip(aps, names, secs):
@@ -762,12 +783,15 @@ def create_ap_actions(aps, active_ap, active_connection, adapter):  # noqa pylin
         signal_strength = nm_ap.get_strength()
         bars = strength_bars(signal_strength)
         icon = strength_icon(signal_strength)
+        known = "✓" if nm_ap.filter_connections(wifi_conns) else " "
         action_name = format.format(
             name=name,
             sec=sec,
             signal=signal_strength,
+            pct=f"{signal_strength}%",
             bars=bars,
             icon=icon,
+            known=known,
             max_len_name=max_len_name,
             max_len_sec=max_len_sec,
         )
@@ -1180,7 +1204,7 @@ def show_wifi_password():
         notify("`terminal` and/or `show_pass` not configured. See README.")
 
 
-def get_passphrase():
+def get_passphrase(ssid=""):
     """Get a password
 
     Returns: string
@@ -1205,7 +1229,12 @@ def get_passphrase():
             if res and res[0].startswith("D "):
                 pin = res[0].split("D ")[1]
         return pin
-    return run_dmenu(dmenu_cmd("Passphrase"), "").stdout
+    message = None
+    if ssid:
+        from xml.sax.saxutils import escape
+
+        message = f"Enter the password for <b>{escape(ssid)}</b>"
+    return run_dmenu(dmenu_cmd("Passphrase", message=message), "").stdout
 
 
 def delete_connection():
@@ -1448,7 +1477,7 @@ def run():  # pylint: disable=too-many-locals
     vlan_actions = create_vlan_actions(vlans, active)
     blue_actions = create_blue_actions(blues, active)
     hotspot_actions = create_hotspot_actions(hotspots, active)
-    other_actions = create_other_actions(CLIENT)
+    toggle_actions, other_actions = create_other_actions(CLIENT)
     wwan_installed = is_installed("ModemManager")
     if wwan_installed:
         gsms = [i for i in CONNS if i.is_type(NM.SETTING_GSM_SETTING_NAME)]
@@ -1467,7 +1496,7 @@ def run():  # pylint: disable=too-many-locals
             Action("Saved connections", prompt_saved, [saved_cons])
         ]
 
-    actions = combine_actions(
+    actions = toggle_actions + [Action("", None)] + combine_actions(
         eth_actions,
         ap_actions,
         vlan_actions,

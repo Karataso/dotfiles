@@ -12,10 +12,10 @@ window {
     location:                    north;
     anchor:                      north;
     fullscreen:                  false;
-    width:                       28%;
-    height:                      32%;
-    x-offset:                    30%;
-    y-offset:                    7%;
+    width:                       34%;
+    height:                      46%;
+    x-offset:                    28%;
+    y-offset:                    6%;
 
     /* properties for all widgets */
     enabled:                     true;
@@ -113,7 +113,7 @@ case-indicator {
 listview {
     enabled:                     true;
     columns:                     1;
-    lines:                       8;
+    lines:                       12;
     cycle:                       true;
     dynamic:                     true;
     scrollbar:                   true;
