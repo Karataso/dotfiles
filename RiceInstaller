@@ -125,7 +125,11 @@ add_chaotic_repo() {
     # GPG key management
     if ! pacman-key -f "$key_id" >/dev/null 2>&1; then
         printf "%b\n" "${BLD}${CYE}Adding GPG key...${CNC}"
-        sudo pacman-key --recv-key "$key_id" --keyserver keyserver.ubuntu.com
+        # hkps (443) instead of hkp (11371): the latter is blocked on some networks.
+        if ! sudo pacman-key --recv-key "$key_id" --keyserver hkps://keyserver.ubuntu.com; then
+            printf "%b\n" "${BLD}${CRE}Could not fetch the Chaotic-AUR key. Check that DNS and the network work, then run the installer again.${CNC}"
+            exit 1
+        fi
 
         printf "%b\n" "${BLD}${CYE}Signing key locally...${CNC}"
         sudo pacman-key --lsign-key "$key_id"
@@ -157,8 +161,14 @@ ensure_paru() {
     command -v paru >/dev/null 2>&1 && return
 
     printf "%b\n" "${BLD}${CYE}Installing paru...${CNC}"
+    # Chaotic-AUR ships a prebuilt paru (same 2.2.1 as AUR), so no rust build.
+    if sudo pacman -S --needed --noconfirm paru; then
+        return
+    fi
+
+    # Fallback: paru-bin is a prebuilt release tarball, still no cargo build.
     paru_build=$(mktemp -d)
-    git clone https://aur.archlinux.org/paru.git "$paru_build/paru" &&
+    git clone https://aur.archlinux.org/paru-bin.git "$paru_build/paru" &&
         ( cd "$paru_build/paru" && makepkg -si )
     rm -rf "$paru_build"
 }
