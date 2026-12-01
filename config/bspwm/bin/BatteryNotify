@@ -1,0 +1,47 @@
+#!/bin/sh
+# Low-battery notification. Runs from BatteryNotify.timer and warns once at
+# 15% and once at 5% per discharge, so it cannot spam while sitting at 10%.
+
+power_dir=/sys/class/power_supply
+[ -d "$power_dir" ] || exit 0
+
+battery=""
+for supply in "$power_dir"/*; do
+    [ -r "$supply/type" ] || continue
+    if [ "$(cat "$supply/type")" = "Battery" ]; then
+        battery="$supply"
+        break
+    fi
+done
+# Multi-battery laptops warn from the first battery; sum them if that changes.
+[ -n "$battery" ] || exit 0
+
+capacity=$(cat "$battery/capacity" 2>/dev/null)
+status=$(cat "$battery/status" 2>/dev/null)
+case "$capacity" in "" | *[!0-9]*) exit 0 ;; esac
+
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/battery_notify"
+
+# Charging, full or unknown starts a new discharge cycle.
+if [ "$status" != "Discharging" ]; then
+    rm -f "$cache"
+    exit 0
+fi
+
+notified=$(cat "$cache" 2>/dev/null)
+case "$notified" in "" | *[!0-9]*) notified=100 ;; esac
+
+if [ "$capacity" -le 5 ] && [ "$notified" -gt 5 ]; then
+    level=5
+    urgency=critical
+elif [ "$capacity" -le 15 ] && [ "$notified" -gt 15 ]; then
+    level=15
+    urgency=normal
+else
+    exit 0
+fi
+
+command -v notify-send >/dev/null 2>&1 || exit 1
+mkdir -p "$(dirname "$cache")"
+notify-send -u "$urgency" -a "Battery" "Battery low: ${capacity}%" "Plug in the charger."
+echo "$level" >"$cache"

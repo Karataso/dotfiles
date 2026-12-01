@@ -73,7 +73,8 @@ saturated.
 - **Multi-monitor** — up to four displays configured on start; reload BSPWM with `super + alt + r` after
   plugging one in.
 - **Laptop power profiles** — on a machine with a battery, a user timer switches to `performance` while
-  plugged in and `power-saver` on battery, and notifies only when the profile actually changes.
+  plugged in and `power-saver` on battery, and notifies only when the profile actually changes. A second
+  timer warns once at 15% and once at 5% per discharge, so the screen never dies silently.
 - **Five wallpaper engines**, chosen per theme: `Random`, `CustomDir`, `Default`, `Animated` (mp4/mkv/gif
   via xwinwrap) and `Slideshow`.
 - **RiceEditor** — a small app for the current theme's visual options (borders, shadows, blur, opacity,
