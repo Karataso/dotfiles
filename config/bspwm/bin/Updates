@@ -1,9 +1,9 @@
 #!/bin/sh
-# Updates - Script to check for new updates in ARCH and AUR
+# Updates - Script to check for new updates in Artix and AUR
 # and sync updates module in polybar/Eww.
 # Features:
 # ✔ Shows the number of updates available in polybar/eww
-# ✔ Used in a pacman hook to update the polybar-module/eww-poll. --sync-polybar
+# ✔ SessionTimers runs it with --sync-polybar to refresh the polybar/eww module.
 # Dependencies:
 # → pacman-contrib, paru, polybar
 # gh0stzk — GPL-3.0 | https://github.com/gh0stzk/dotfiles

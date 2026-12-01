@@ -10,7 +10,7 @@
 # ✔ Creates a lock file after first execution of the static
 # (hardware) detection only. Network detection always runs.
 # Dependencies:
-# → Core: awk, grep, sed, iproute2 (All in Arch base)
+# → Core: awk, grep, sed, iproute2 (All in Artix base)
 # gh0stzk — GPL-3.0 | https://github.com/gh0stzk/dotfiles
 
 CONFIG_FILE="$HOME/.config/bspwm/config/system.ini"

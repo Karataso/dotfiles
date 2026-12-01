@@ -8,9 +8,9 @@ export XDG_CURRENT_DESKTOP='bspwm'
 # Fix java applications
 export _JAVA_AWT_WM_NONREPARENTING=1
 
-# Artix/runit has no session manager to hand the session a D-Bus address.
+# runit has no session manager to hand the session a D-Bus address.
 # Notifications, the network applet and clipcat all need one.
-if [ ! -d /run/systemd/system ] && [ -z "$DBUS_SESSION_BUS_ADDRESS" ] && command -v dbus-launch >/dev/null 2>&1; then
+if [ -z "$DBUS_SESSION_BUS_ADDRESS" ] && command -v dbus-launch >/dev/null 2>&1; then
   eval "$(dbus-launch --sh-syntax)"
 fi
 
@@ -87,18 +87,16 @@ run clipcatd
 # Launch polkit
 run lxpolkit
 
-# No systemd on Artix: no user services and no socket activation, so the
-# audio daemons and MPD start with the session. mpd's pulse output needs
-# pipewire-pulse up, hence the short delay before starting it.
-if [ ! -d /run/systemd/system ]; then
-  run pipewire
-  ( sleep 1; run pipewire-pulse; run wireplumber ) &
-  ( sleep 2; run mpd ) &
+# runit has no user services and no socket activation, so the audio daemons
+# and MPD start with the session. mpd's pulse output needs pipewire-pulse up,
+# hence the short delay before starting it.
+run pipewire
+( sleep 1; run pipewire-pulse; run wireplumber ) &
+( sleep 2; run mpd ) &
 
-  # The systemd user timers become one session loop that exits with bspwm.
-  if ! pgrep -f "$HOME/.config/bspwm/bin/SessionTimers" >/dev/null 2>&1; then
-    "$HOME"/.config/bspwm/bin/SessionTimers &
-  fi
+# The three periodic jobs as one loop that exits with bspwm.
+if ! pgrep -f "$HOME/.config/bspwm/bin/SessionTimers" >/dev/null 2>&1; then
+  "$HOME"/.config/bspwm/bin/SessionTimers &
 fi
 
 # The event to make Layouts work with polybar

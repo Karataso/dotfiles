@@ -264,9 +264,8 @@ cat <<EOF
 Done. Reboot, remove the live ISO, and log in as $username.
 
 Then install the rice:
-  git clone -b artix-runit https://github.com/Karataso/dotfiles ~/dotfiles
+  git clone https://github.com/Karataso/dotfiles ~/dotfiles
   ~/dotfiles/RiceInstaller
 
-No swap, one ext4 root, GRUB, and NetworkManager are set up. Once the branch
-is merged, clone without -b artix-runit.
+No swap, one ext4 root, GRUB, and NetworkManager are set up.
 EOF

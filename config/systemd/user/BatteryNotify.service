@@ -1,6 +1,0 @@
-[Unit]
-Description=Warn when the battery is low
-
-[Service]
-Type=oneshot
-ExecStart=%h/.config/bspwm/bin/BatteryNotify

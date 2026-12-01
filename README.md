@@ -1,8 +1,9 @@
-# A BSPWM environment, debloated
+# A BSPWM environment for Artix, debloated
 
 A personal fork of [gh0stzk/dotfiles](https://github.com/gh0stzk/dotfiles): the same desktop, minus the
-anime art, the duplicate themes and the tooling this machine does not use. Eight themes, eight bars,
-one terminal, one window manager, and keybinds that stay in your fingers.
+anime art, the duplicate themes and the tooling i dont use. Eight themes, eight bars, one terminal, one
+window manager, and keybinds that stay in your fingers. It runs on Artix Linux with runit. Thats the only
+target now, so if youre on Arch or OpenRC, this aint it.
 
 <div align = center>
 
@@ -18,13 +19,13 @@ one terminal, one window manager, and keybinds that stay in your fingers.
 
 BSPWM plus polybar, rofi, dunst, picom and kitty, with a theming layer that repaints the whole
 environment when you switch rice. Colours are hand-picked per theme, not sampled from the wallpaper,
-so text stays readable and nothing shifts between sessions.
+so text stays readable and nothing shifts between sessions. no cleverness, just the setup i daily.
 
 ## The themes
 
 The default rice is **Nature**. Eight are included, all of them non-anime. Nature and Nature 2 are
 siblings rather than twins: Nature is the calm, dim, low-contrast one, Nature 2 is bolder and more
-saturated.
+saturated. pick one and switch whenever, no session restart needed.
 
 | Nature (default) | Nature 2 |
 |:-:|:-:|
@@ -55,11 +56,16 @@ saturated.
 - **The keybinds are layered** instead of one flat pile of `super + key`: applications on `ctrl + alt`,
   window and workspace management on `super`, session control on `super + alt`, and `alt + key` acts on
   the focused window. `alt + F1` renders the cheatsheet from `sxhkdrc`, so it cannot drift.
+- **Artix only now.** The installer only knows pacman and runit, because thats all i run. no systemd
+  branch, no Chaotic-AUR, no "also works on Arch" footer. i aint maintaining two init systems, i aint
+  even getting paid. The packages Artix does not carry come from the AUR, and PipeWire, MPD and the
+  periodic jobs start from `bspwmrc` since runit has no user services. [`ArtixInstaller`](ArtixInstaller)
+  builds the bare runit system i test on.
 - **The installer installs the clone it lives in.** There is no second download; the config it copies
   into `~/.config` is the one in this checkout. It also themes the LightDM greeter from the active rice,
   wallpaper included, so logging out does not change the picture.
 - **The installer has no ASCII zombie**, no duplicated dependency functions and no fixed waits between
-  packages. It prints `[n/16] step` banners, installs in four package batches, asks before the optional
+  packages. It prints numbered step banners, installs in package batches, asks before the optional
   apps and writes failed packages, with pacman's reason, to `~/missing_apps.txt`.
 
 ## Features
@@ -135,10 +141,10 @@ installed.
 ## Installation
 
 > [!NOTE]
-> Arch Linux (systemd) and Artix Linux (runit) are supported. The installer assumes a working install and
-> a login manager; LightDM is set up for you if no other display manager is enabled. On Artix it skips
-> Chaotic-AUR, builds the AUR packages, and starts PipeWire, MPD and the three periodic jobs from
-> `bspwmrc` instead of systemd timers.
+> Artix Linux with runit only. Not OpenRC, not dinit, definitely not systemd. The installer assumes a
+> working install and a login manager; if no display manager is enabled, it sets up LightDM for you. It
+> builds paru and the AUR packages from source, and starts PipeWire, MPD and the three periodic jobs
+> from `bspwmrc` since runit has no user services.
 
 Read [`RiceInstaller`](RiceInstaller) before running it — it is a shell script, not a black box.
 
@@ -150,16 +156,15 @@ chmod +x ~/dotfiles/RiceInstaller
 
 The installer:
 
-1. adds the gh0stzk repository and, on systemd, Chaotic-AUR; on Artix the AUR packages are built
-   instead,
-2. installs the package lists in `RiceInstaller` (`deps_official`, `deps_arch`, `deps_gh0stzk`,
-   `deps_chaotic`, `deps_aur`) — `--needed`, so anything already present is skipped — and adds
-   `power-profiles-daemon` on laptops. On Artix the few packages that only exist in Arch's repos
-   (`deps_arch`) are built from the AUR instead,
+1. adds the gh0stzk repository,
+2. installs the package lists in `RiceInstaller` (`deps_official`, `deps_gh0stzk`, `deps_aur`,
+   `deps_artix_aur`) — `--needed`, so anything already present is skipped — plus the runit service
+   packages and `power-profiles-daemon` on laptops. The packages Artix does not carry (`deps_artix_aur`)
+   come from the AUR instead,
 3. asks which optional apps to install (Firefox, Geany, Bluetooth), none of them by default,
 4. backs up existing configs to `~/.RiceBackup/<timestamp>` (optional, asked),
 5. copies `config/*` into `~/.config` and sets up the session, the greeter, MPD, PipeWire and
-   NetworkManager (on systemd, switching off `systemd-networkd` first if it owns the links),
+   NetworkManager,
 6. changes your login shell to zsh (through `sudo chsh`),
 7. asks about two extras, both off unless you say yes: OnlyOffice, and theming the GRUB boot menu
    with [Vimix](https://github.com/kalax2/grub2-theme-vimix) (it writes `/etc/default/grub`, keeping a
@@ -170,17 +175,17 @@ Any package that fails twice is listed in `~/missing_apps.txt`.
 
 ### Bare Artix
 
-[`ArtixInstaller`](ArtixInstaller) builds the minimal runit system this rice is tested on: one ext4 root,
-GRUB, a wheel user and NetworkManager, nothing else. On bare metal it detects the GPU/network hardware
-and offers only the matching firmware splits (or all/none); VMs get none. Run it as root from the Artix
-runit live ISO after connecting to the network; it wipes the disk you pick.
+[`ArtixInstaller`](ArtixInstaller) builds the minimal runit system i test on: one ext4 root, GRUB, a
+wheel user and NetworkManager, nothing else. On bare metal it detects the GPU/network hardware and only
+offers the matching firmware splits (or all/none); VMs get none. Run it as root from the Artix **runit**
+live ISO after connecting to the network. it wipes the disk you pick, so dont pick the wrong one.
 
 ```sh
-curl -O https://raw.githubusercontent.com/Karataso/dotfiles/artix-runit/ArtixInstaller
+curl -O https://raw.githubusercontent.com/Karataso/dotfiles/main/ArtixInstaller
 sh ArtixInstaller
 ```
 
-Reboot, log in, and run the two commands above.
+Reboot, log in as the user you created, then clone this repo and run `RiceInstaller` as shown above.
 
 > [!IMPORTANT]
 > These are tuned for **1600x900 at 96 DPI on one monitor**. On other resolutions or DPI you will want to
