@@ -91,12 +91,11 @@ saturated.
   `config/bspwm/config/modules` takes care of the rest.
 - **Zsh** without a plugin manager: completion, syntax highlighting, history substring search and fzf-tab
   previews.
-- **fastfetch, on demand.** Each rice carries its own fastfetch theme in
-  `rices/<rice>/fastfetch.jsonc`, so it follows the rice like everything else. The configs come
-  from [iamanuclearwarhead/fastfetch-configs](https://github.com/iamanuclearwarhead/fastfetch-configs)
-  (MIT, license kept in `LICENSES/fastfetch-configs`); the `fetch` applet in the bar opens the current
-  one in a floating terminal, and it stays out of the way on shell startup unless RiceEditor's
-  "System info on Terminal" switch turns it on.
+- **fastfetch, on demand.** One Artix-branded theme in `config/fastfetch/config.jsonc`, adapted from
+  [sofijacom/dotfiles-fastfetch](https://github.com/sofijacom/dotfiles-fastfetch) (MIT, license kept in
+  `LICENSES/fastfetch-sofijacom`). Its photo/ASCII logos are replaced by fastfetch's built-in
+  `artix_small` logo. The `fetch` applet in the bar opens it in a floating terminal, and it stays out of
+  the way on shell startup unless RiceEditor's "System info on Terminal" switch turns it on.
 
 | Power menu | Screenshot |
 |:-:|:-:|
@@ -161,7 +160,7 @@ The installer:
 4. backs up existing configs to `~/.RiceBackup/<timestamp>` (optional, asked),
 5. copies `config/*` into `~/.config` and sets up the session, the greeter, MPD, PipeWire and
    NetworkManager (on systemd, switching off `systemd-networkd` first if it owns the links),
-6. offers `chsh` to zsh,
+6. changes your login shell to zsh (through `sudo chsh`),
 7. asks about two extras, both off unless you say yes: OnlyOffice, and theming the GRUB boot menu
    with [Vimix](https://github.com/kalax2/grub2-theme-vimix) (it writes `/etc/default/grub`, keeping a
    `.bak`, then runs `grub-mkconfig`),
@@ -195,8 +194,9 @@ Reboot, log in, and run the two commands above.
   and theming modules started there, under GPL-3.0. The wiki linked from upstream still describes most of
   this tree.
 - Layouts and the rofi cheatsheet: [justaguylinux](https://codeberg.org/justaguylinux/bspwm-setup).
-- fastfetch themes: [iamanuclearwarhead/fastfetch-configs](https://github.com/iamanuclearwarhead/fastfetch-configs),
-  MIT licensed. The eight configs are remapped one per rice; the author's header stays in each file.
+- fastfetch theme: [sofijacom/dotfiles-fastfetch](https://github.com/sofijacom/dotfiles-fastfetch),
+  MIT licensed. The layout is kept; its image/ASCII logos are removed and fastfetch's built-in
+  `artix_small` logo is used instead.
 - GRUB theme: [grub2-theme-vimix](https://github.com/kalax2/grub2-theme-vimix) by vinceliuice, packaged
   by kalax2. Optional, and only copied into `/boot/grub/themes` when you ask for it.
 - Wallpaper art belongs to the artists who drew it. The walls kept here come from the upstream

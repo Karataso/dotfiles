@@ -141,7 +141,7 @@ alias ll='eza --icons=always --color=always -la'
 # in the launcher (OpenApps --fetch). RiceEditor's switch uncomments the line
 # below; its # is at column 0 because that switch toggles with lstrip("#").
 if command -v fastfetch >/dev/null 2>&1; then
-    fastfetch_config="$HOME/.config/bspwm/rices/$(cat "$HOME/.config/bspwm/.rice" 2>/dev/null)/fastfetch.jsonc"
+    fastfetch_config="$HOME/.config/fastfetch/config.jsonc"
 #    [ -f "$fastfetch_config" ] && fastfetch --config "$fastfetch_config"
 fi
 #disable-fzf-tab

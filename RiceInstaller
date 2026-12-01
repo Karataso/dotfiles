@@ -355,7 +355,7 @@ backup_existing_config() {
     sleep 1
 
     # Dirs in ~/.config/
-    cfg_dir="bspwm cava clipcat picom rofi eww sxhkd dunst jgmenu kitty polybar geany gtk-3.0 ncmpcpp zsh mpd mpv paru zathura"
+    cfg_dir="bspwm cava clipcat fastfetch picom rofi eww sxhkd dunst jgmenu kitty polybar geany gtk-3.0 ncmpcpp zsh mpd mpv paru zathura"
     for cfg in $cfg_dir; do
         [ -d "$HOME/.config/$cfg" ] && mv "$HOME/.config/$cfg" "$backup_folder"
     done
@@ -383,7 +383,7 @@ install_dotfiles() {
     done
 
     # Copy files to ~/.config
-    dots_config_dir="bspwm cava clipcat dunst geany gtk-3.0 jgmenu kitty mpd mpv ncmpcpp paru zsh zathura"
+    dots_config_dir="bspwm cava clipcat dunst fastfetch geany gtk-3.0 jgmenu kitty mpd mpv ncmpcpp paru zsh zathura"
     is_systemd && dots_config_dir="$dots_config_dir systemd"
     for dots_cfg in $dots_config_dir; do
         cp -R "$dots_dir/config/$dots_cfg" "$HOME/.config/"
@@ -786,20 +786,24 @@ configure_services() {
 
 change_default_shell() {
     step "Changing the default shell to zsh"
-    zsh_path=$(command -v zsh)
     sleep 2
 
+    zsh_path=$(command -v zsh)
     if [ -z "$zsh_path" ]; then
         printf "%b\n\n" "${BLD}${CRE}Zsh is not installed! Cannot change shell${CNC}"
+        return
     fi
 
-    if [ "$SHELL" != "$zsh_path" ]; then
+    # $SHELL still holds the shell that started the installer, so ask passwd.
+    current_shell=$(getent passwd "$(id -un)" | cut -d: -f7)
+    if [ "$current_shell" != "$zsh_path" ]; then
         printf "%b\n" "${BLD}${CYE}Changing your shell to Zsh...${CNC}"
 
-        if chsh -s "$zsh_path"; then
+        # As root chsh skips the /etc/shells check that can fail on Artix.
+        if sudo chsh -s "$zsh_path" "$(id -un)"; then
             printf "%b\n" "\n${BLD}${CGR}Shell changed successfully!${CNC}"
         else
-            printf "%b\n\n" "\n${BLD}${CRE}Error changing shell!{CNC}"
+            printf "%b\n\n" "${BLD}${CRE}Error changing shell!${CNC}"
         fi
     else
         printf "%b\n\n" "${BLD}${CGR}Zsh is already your default shell!${CNC}"
