@@ -72,9 +72,9 @@ saturated.
   [justaguylinux](https://codeberg.org/justaguylinux/).
 - **Multi-monitor** — up to four displays configured on start; reload BSPWM with `super + alt + r` after
   plugging one in.
-- **Laptop power profiles** — on a machine with a battery, a user timer switches to `performance` while
-  plugged in and `power-saver` on battery, and notifies only when the profile actually changes. A second
-  timer warns once at 15% and once at 5% per discharge, so the screen never dies silently.
+- **Laptop power profiles** — on a machine with a battery, a periodic check switches to `performance`
+  while plugged in and `power-saver` on battery, and notifies only when the profile actually changes. A
+  second check warns once at 15% and once at 5% per discharge, so the screen never dies silently.
 - **Five wallpaper engines**, chosen per theme: `Random`, `CustomDir`, `Default`, `Animated` (mp4/mkv/gif
   via xwinwrap) and `Slideshow`.
 - **RiceEditor** — a small app for the current theme's visual options (borders, shadows, blur, opacity,
@@ -136,8 +136,10 @@ installed.
 ## Installation
 
 > [!NOTE]
-> Arch Linux and derivatives only, with systemd. The installer assumes a working Arch install and a login
-> manager; LightDM is set up for you if no other display manager is enabled.
+> Arch Linux (systemd) and Artix Linux (runit) are supported. The installer assumes a working install and
+> a login manager; LightDM is set up for you if no other display manager is enabled. On Artix it skips
+> Chaotic-AUR, builds the AUR packages, and starts PipeWire, MPD and the three periodic jobs from
+> `bspwmrc` instead of systemd timers.
 
 Read [`RiceInstaller`](RiceInstaller) before running it — it is a shell script, not a black box.
 
@@ -149,14 +151,16 @@ chmod +x ~/dotfiles/RiceInstaller
 
 The installer:
 
-1. adds the gh0stzk and Chaotic-AUR repositories,
-2. installs the package lists in `RiceInstaller` (`deps_official`, `deps_gh0stzk`, `deps_chaotic`,
-   `deps_aur`) — `--needed`, so anything already present is skipped — and adds
-   `power-profiles-daemon` on laptops,
+1. adds the gh0stzk repository and, on systemd, Chaotic-AUR; on Artix the AUR packages are built
+   instead,
+2. installs the package lists in `RiceInstaller` (`deps_official`, `deps_arch`, `deps_gh0stzk`,
+   `deps_chaotic`, `deps_aur`) — `--needed`, so anything already present is skipped — and adds
+   `power-profiles-daemon` on laptops. On Artix the few packages that only exist in Arch's repos
+   (`deps_arch`) are built from the AUR instead,
 3. asks which optional apps to install (Firefox, Geany, Bluetooth), none of them by default,
 4. backs up existing configs to `~/.RiceBackup/<timestamp>` (optional, asked),
 5. copies `config/*` into `~/.config` and sets up the session, the greeter, MPD, PipeWire and
-   NetworkManager (switching off `systemd-networkd` first if it owns the links),
+   NetworkManager (on systemd, switching off `systemd-networkd` first if it owns the links),
 6. offers `chsh` to zsh,
 7. asks about two extras, both off unless you say yes: OnlyOffice, and theming the GRUB boot menu
    with [Vimix](https://github.com/kalax2/grub2-theme-vimix) (it writes `/etc/default/grub`, keeping a

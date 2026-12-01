@@ -22,9 +22,9 @@ if [ -n "$selected" ]; then
 
     case $chosen in
         "Lock") ScreenLocker ;;
-        "Suspend") systemctl suspend ;;
+        "Suspend") loginctl suspend ;;
         "Logout") bspc quit ;;
-        "Reboot") systemctl reboot ;;
-        "Poweroff") systemctl poweroff ;;
+        "Reboot") loginctl reboot ;;
+        "Poweroff") loginctl poweroff ;;
     esac
 fi

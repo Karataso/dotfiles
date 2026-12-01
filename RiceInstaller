@@ -32,10 +32,58 @@ step() {
 # copy is downloaded, so the install always matches the code you are reading.
 dots_dir=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
 
-deps_official="base-devel bat bc brightnessctl bspwm clipcat dunst eza fastfetch feh ffmpeg ffmpegthumbnailer fzf thunar thunar-archive-plugin tumbler gvfs-mtp git imagemagick jq jgmenu kitty libgsf libwebp maim mpc mpd mpv nano networkmanager noto-fonts noto-fonts-emoji xcolor ncmpcpp pamixer pacman-contrib papirus-icon-theme pass picom pipewire pipewire-pulse playerctl polybar poppler-glib lxsession python-gobject redshift rofi sxhkd wireplumber xarchiver xclip xdg-desktop-portal xdg-desktop-portal-gtk xdg-user-dirs xdo xdotool xsettingsd xorg-xdpyinfo xorg-xkill xorg-xprop xorg-xrandr xorg-xsetroot xorg-xwininfo xorg-xrdb unzip zim zip zsh zsh-autosuggestions zsh-history-substring-search zsh-syntax-highlighting ttf-inconsolata ttf-jetbrains-mono ttf-jetbrains-mono-nerd ttf-liberation ttf-terminus-nerd ttf-ubuntu-mono-nerd webp-pixbuf-loader"
+deps_official="base-devel bat bc brightnessctl bspwm dunst eza fastfetch feh ffmpeg ffmpegthumbnailer fzf thunar thunar-archive-plugin tumbler gvfs-mtp git imagemagick jq kitty libgsf libnotify libwebp maim mpc mpd mpv nano networkmanager noto-fonts noto-fonts-emoji ncmpcpp pamixer pacman-contrib papirus-icon-theme pass picom pipewire pipewire-pulse playerctl polybar poppler-glib lxsession python-gobject redshift rofi sxhkd wireplumber xarchiver xclip xdg-desktop-portal xdg-desktop-portal-gtk xdg-user-dirs xdo xdotool xsettingsd xorg-xdpyinfo xorg-xkill xorg-xprop xorg-xrandr xorg-xsetroot xorg-xwininfo xorg-xrdb unzip zim zip zsh zsh-autosuggestions zsh-history-substring-search zsh-syntax-highlighting ttf-inconsolata ttf-jetbrains-mono ttf-jetbrains-mono-nerd ttf-liberation ttf-terminus-nerd ttf-ubuntu-mono-nerd webp-pixbuf-loader"
+# In Arch's repos but not Artix's; the AUR builds below provide the same binaries.
+deps_arch="clipcat jgmenu xcolor lxpolkit"
+deps_artix_aur="clipcat-perf jgmenu-git xcolor-git lxpolkit-git"
 deps_gh0stzk="gh0stzk-gtk-themes gh0stzk-cursor-qogirr gh0stzk-icons-beautyline gh0stzk-icons-candy gh0stzk-icons-catppuccin-mocha gh0stzk-icons-dracula gh0stzk-icons-glassy gh0stzk-icons-gruvbox-plus-dark gh0stzk-icons-hack gh0stzk-icons-luv gh0stzk-icons-sweet-rainbow gh0stzk-icons-tokyo-night gh0stzk-icons-vimix-white gh0stzk-icons-zafiro gh0stzk-icons-zafiro-purple"
 deps_chaotic="i3lock-color simple-mtpfs eww-git fzf-tab-git"
 deps_aur="xwinwrap-0.9-bin pavucontrol-gtk3"
+
+# Init system: Arch ships systemd, Artix ships runit. Everything below asks for
+# a systemd unit and, on runit, probes the service directories because a few
+# packages name them differently (bluez -> bluetoothd, for example).
+if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+    init_system="systemd"
+else
+    init_system="runit"
+fi
+is_systemd() { [ "$init_system" = "systemd" ]; }
+# runit skips both Chaotic-AUR steps and adds the runit service packages.
+is_systemd || TOTAL=$((TOTAL - 1))
+
+# enable_service <systemd-unit> <runit-service...>: enable and start now.
+enable_service() {
+    unit="$1"
+    shift
+    if is_systemd; then
+        sudo systemctl enable --now "$unit"
+        return
+    fi
+    for svc in "$@"; do
+        if [ -d "/etc/runit/sv/$svc" ]; then
+            sudo ln -sf "/etc/runit/sv/$svc" /etc/runit/runsvdir/default/
+            sudo sv start "$svc" 2>/dev/null || true
+            return 0
+        fi
+    done
+    printf "%b\n" "${BLD}${CYE}runit service not found:${CNC} $*"
+    return 1
+}
+
+# service_enabled <systemd-unit> <runit-service...>
+service_enabled() {
+    unit="$1"
+    shift
+    if is_systemd; then
+        systemctl is-enabled --quiet "$unit" 2>/dev/null
+        return
+    fi
+    for svc in "$@"; do
+        [ -e "/etc/runit/runsvdir/default/$svc" ] && return 0
+    done
+    return 1
+}
 
 # Laptops are machines with a battery; only they get power profile switching.
 has_battery() {
@@ -65,16 +113,26 @@ initial_checks() {
 welcome() {
     banner "Welcome $USER"
 
+    if is_systemd; then
+        repos_line="gh0stzk-dotfiles and Chaotic-AUR"
+        packages_line="official, gh0stzk, Chaotic-AUR and AUR"
+        services_line="PipeWire, MPD, NetworkManager, update timer"
+    else
+        repos_line="gh0stzk-dotfiles and the AUR"
+        packages_line="official, gh0stzk and AUR"
+        services_line="PipeWire, MPD, NetworkManager, session timers"
+    fi
+
     printf "%b" "${BLD}Installs the configuration in ${CBL}$dots_dir${CNC}${BLD} and sets this machine up to run it.${CNC}
 
-${BLD}${CGR}  Repositories${CNC}   gh0stzk-dotfiles and Chaotic-AUR
-${BLD}${CGR}  Packages${CNC}       official, gh0stzk, Chaotic-AUR and AUR
+${BLD}${CGR}  Repositories${CNC}   ${repos_line}
+${BLD}${CGR}  Packages${CNC}       ${packages_line}
 ${BLD}${CGR}  Optional${CNC}       apps are asked, never assumed: browser, editor,
                      bluetooth
 ${BLD}${CGR}  Config${CNC}         copied from this checkout into ~/.config
 ${BLD}${CGR}  Backup${CNC}         optional, existing configs move to ~/.RiceBackup/<date>
 ${BLD}${CGR}  Login screen${CNC}   LightDM, themed from the active rice
-${BLD}${CGR}  Services${CNC}       PipeWire, MPD, NetworkManager, update timer
+${BLD}${CGR}  Services${CNC}       ${services_line}
 ${BLD}${CGR}  Shell${CNC}          zsh
 
 ${BLD}${CYE}  System changes stay in /etc/pacman.conf, /etc/lightdm, /usr/local/bin,${CNC}
@@ -163,15 +221,23 @@ ensure_paru() {
     command -v paru >/dev/null 2>&1 && return
 
     printf "%b\n" "${BLD}${CYE}Installing paru...${CNC}"
-    # Chaotic-AUR ships a prebuilt paru (same 2.2.1 as AUR), so no rust build.
-    if sudo pacman -S --needed --noconfirm paru; then
-        return
+    if is_systemd; then
+        # Chaotic-AUR ships a prebuilt paru (same 2.2.1 as AUR), so no rust build.
+        if sudo pacman -S --needed --noconfirm paru; then
+            return
+        fi
+
+        # Fallback: paru-bin is a prebuilt release tarball, still no cargo build.
+        paru_pkg="paru-bin"
+    else
+        # Artix has no Chaotic-AUR; build paru from source instead of pulling
+        # an Arch-linked binary into the system.
+        paru_pkg="paru"
     fi
 
-    # Fallback: paru-bin is a prebuilt release tarball, still no cargo build.
     paru_build=$(mktemp -d)
-    git clone https://aur.archlinux.org/paru-bin.git "$paru_build/paru" &&
-        ( cd "$paru_build/paru" && makepkg -si )
+    git clone "https://aur.archlinux.org/${paru_pkg}.git" "$paru_build/paru" &&
+        ( cd "$paru_build/paru" && makepkg -si --noconfirm )
     rm -rf "$paru_build"
 }
 
@@ -317,7 +383,8 @@ install_dotfiles() {
     done
 
     # Copy files to ~/.config
-    dots_config_dir="bspwm cava clipcat dunst geany gtk-3.0 jgmenu kitty mpd mpv ncmpcpp paru systemd zsh zathura"
+    dots_config_dir="bspwm cava clipcat dunst geany gtk-3.0 jgmenu kitty mpd mpv ncmpcpp paru zsh zathura"
+    is_systemd && dots_config_dir="$dots_config_dir systemd"
     for dots_cfg in $dots_config_dir; do
         cp -R "$dots_dir/config/$dots_cfg" "$HOME/.config/"
     done
@@ -385,12 +452,14 @@ install_dotfiles() {
         cp -R "$dots_dir/home/$dots_home" "$HOME/"
     done
 
-    # Copying polybar-update.hook
-    if [ ! -d /etc/pacman.d/hooks ]; then
-        sudo mkdir -p /etc/pacman.d/hooks
+    # The update hook wakes the bar through systemd (machinectl + systemctl
+    # --user); on runit the session loop refreshes the counter instead.
+    if is_systemd; then
+        if [ ! -d /etc/pacman.d/hooks ]; then
+            sudo mkdir -p /etc/pacman.d/hooks
+        fi
+        sudo cp "$dots_dir/misc/polybar-update.hook" /etc/pacman.d/hooks
     fi
-
-    sudo cp "$dots_dir/misc/polybar-update.hook" /etc/pacman.d/hooks
 
     # Update font cache
     fc-cache -r
@@ -430,10 +499,16 @@ setup_display_manager() {
     step "Setting up the login screen"
     sleep 2
 
+    # A session needs elogind and dbus; make sure they are up before a DM.
+    if ! is_systemd; then
+        enable_service elogind.service elogind
+        enable_service dbus.service dbus
+    fi
+
     # Never fight a display manager the user already has enabled
     dm_enabled=""
     for dm in gdm sddm lxdm ly greetd xdm lightdm; do
-        if systemctl is-enabled --quiet "${dm}.service" 2>/dev/null; then
+        if service_enabled "${dm}.service" "$dm"; then
             dm_enabled="$dm"
             break
         fi
@@ -469,7 +544,9 @@ setup_display_manager() {
 
     # xorg-server is a safety net for minimal installs without X11
     printf "%b\n" "${BLD}${CYE}Installing LightDM...${CNC}"
-    if ! sudo pacman -S --noconfirm --needed lightdm xorg-server; then
+    dm_packages="lightdm xorg-server"
+    is_systemd || dm_packages="$dm_packages lightdm-runit"
+    if ! sudo pacman -S --noconfirm --needed $dm_packages; then
         printf "\n%b\n\n" "${BLD}${CRE}Failed to install LightDM. Skipping its configuration.${CNC}"
         sleep 3
         return
@@ -592,8 +669,10 @@ EOF
     sudo /usr/local/bin/dots-greeter 2>/dev/null
 
     printf "%b\n" "${BLD}${CYE}Enabling LightDM...${CNC}"
-    sudo systemctl enable lightdm.service
-    sudo systemctl set-default graphical.target
+    enable_service lightdm.service lightdm
+    if is_systemd; then
+        sudo systemctl set-default graphical.target
+    fi
 
     printf "%b\n\n" "${BLD}${CGR}LightDM is enabled. Pick the 'Bspwm' session at the login screen.${CNC}"
     sleep 3
@@ -604,59 +683,77 @@ configure_services() {
     picom_config="$HOME/.config/bspwm/config/picom/picom.conf"
     sleep 2
 
-    # Audio: pamixer, mpv, mpd and the bar all need a running sound server.
-    if command -v pipewire >/dev/null 2>&1; then
-        printf "%b\n" "${BLD}${CYE}Enabling the PipeWire user services...${CNC}"
-        systemctl --user enable --now pipewire.socket pipewire-pulse.socket wireplumber.service
-    fi
-
-    # NetworkManager: NetManagerDM and the bar's network menu shell out to nmcli.
-    if command -v nmcli >/dev/null 2>&1; then
-        # One manager per machine: networkd and NM would fight over the links.
-        if systemctl is-enabled --quiet systemd-networkd; then
-            printf "%b\n" "${BLD}${CYE}Switching the network from systemd-networkd to NetworkManager...${CNC}"
-            sudo systemctl disable --now systemd-networkd.service systemd-networkd.socket
+    if is_systemd; then
+        # Audio: pamixer, mpv, mpd and the bar all need a running sound server.
+        if command -v pipewire >/dev/null 2>&1; then
+            printf "%b\n" "${BLD}${CYE}Enabling the PipeWire user services...${CNC}"
+            systemctl --user enable --now pipewire.socket pipewire-pulse.socket wireplumber.service
         fi
-        sudo systemctl enable --now NetworkManager.service
-    fi
 
-    # MPD Service Management
-    if systemctl is-enabled --quiet mpd.service; then
-        printf "%b\n" "${BLD}${CYE}Disabling global MPD service...${CNC}"
-        sudo systemctl disable --now mpd.service
-    fi
+        # NetworkManager: NetManagerDM and the bar's network menu shell out to nmcli.
+        if command -v nmcli >/dev/null 2>&1; then
+            # One manager per machine: networkd and NM would fight over the links.
+            if systemctl is-enabled --quiet systemd-networkd; then
+                printf "%b\n" "${BLD}${CYE}Switching the network from systemd-networkd to NetworkManager...${CNC}"
+                sudo systemctl disable --now systemd-networkd.service systemd-networkd.socket
+            fi
+            sudo systemctl enable --now NetworkManager.service
+        fi
 
-    # User-level MPD Service (skipped when the package did not install)
-    if command -v mpd >/dev/null 2>&1; then
-        printf "%b\n" "${BLD}${CYE}Enabling user MPD service...${CNC}"
-        systemctl --user enable --now mpd.service
-    else
-        printf "%b\n" "${BLD}${CRE}mpd is not installed, skipping its service.${CNC}"
-        printf "%b\n" "${BLD}${CYE}See ~/missing_apps.txt, then enable it after installing mpd.${CNC}"
-    fi
+        # MPD Service Management
+        if systemctl is-enabled --quiet mpd.service; then
+            printf "%b\n" "${BLD}${CYE}Disabling global MPD service...${CNC}"
+            sudo systemctl disable --now mpd.service
+        fi
 
-    # User-level ArchUpdates
-    printf "%b\n" "${BLD}${CYE}Enabling user ArchUpdates service...${CNC}"
-    systemctl --user enable --now ArchUpdates.timer
-
-    # Laptops only: warn at 15% and 5% per discharge, and switch power profiles
-    # to match the charger. Both are timers, so nothing polls in the foreground.
-    if has_battery; then
-        printf "%b\n" "${BLD}${CYE}Laptop detected, enabling the low-battery warning...${CNC}"
-        systemctl --user enable --now BatteryNotify.timer
-
-        if command -v powerprofilesctl >/dev/null 2>&1; then
-            printf "%b\n" "${BLD}${CYE}Enabling power profiles...${CNC}"
-            sudo systemctl enable --now power-profiles-daemon.service
-            systemctl --user enable --now PowerProfile.timer
+        # User-level MPD Service (skipped when the package did not install)
+        if command -v mpd >/dev/null 2>&1; then
+            printf "%b\n" "${BLD}${CYE}Enabling user MPD service...${CNC}"
+            systemctl --user enable --now mpd.service
         else
-            printf "%b\n" "${BLD}${CRE}power-profiles-daemon is missing, skipping power profiles.${CNC}"
+            printf "%b\n" "${BLD}${CRE}mpd is not installed, skipping its service.${CNC}"
+            printf "%b\n" "${BLD}${CYE}See ~/missing_apps.txt, then enable it after installing mpd.${CNC}"
+        fi
+
+        # User-level ArchUpdates
+        printf "%b\n" "${BLD}${CYE}Enabling user ArchUpdates service...${CNC}"
+        systemctl --user enable --now ArchUpdates.timer
+
+        # Laptops only: warn at 15% and 5% per discharge, and switch power
+        # profiles to match the charger. Both are timers.
+        if has_battery; then
+            printf "%b\n" "${BLD}${CYE}Laptop detected, enabling the low-battery warning...${CNC}"
+            systemctl --user enable --now BatteryNotify.timer
+
+            if command -v powerprofilesctl >/dev/null 2>&1; then
+                printf "%b\n" "${BLD}${CYE}Enabling power profiles...${CNC}"
+                sudo systemctl enable --now power-profiles-daemon.service
+                systemctl --user enable --now PowerProfile.timer
+            else
+                printf "%b\n" "${BLD}${CRE}power-profiles-daemon is missing, skipping power profiles.${CNC}"
+            fi
+        fi
+    else
+        # runit: only system daemons are enabled here; elogind and dbus were
+        # already started before LightDM. PipeWire, MPD and the three periodic
+        # jobs start from bspwmrc, which has the session bus and DISPLAY that
+        # notify-send, polybar and eww need.
+        enable_service NetworkManager.service NetworkManager networkmanager
+
+        if has_battery && command -v powerprofilesctl >/dev/null 2>&1; then
+            printf "%b\n" "${BLD}${CYE}Enabling power profiles...${CNC}"
+            enable_service power-profiles-daemon.service power-profiles-daemon
         fi
     fi
 
     # Virtual Machine Detection
     is_virtual_machine() {
-        systemd-detect-virt --quiet >/dev/null 2>&1
+        if command -v systemd-detect-virt >/dev/null 2>&1; then
+            systemd-detect-virt --quiet >/dev/null 2>&1
+        else
+            # No systemd on runit; the CPU flag is enough for the picom tweak.
+            grep -qw hypervisor /proc/cpuinfo
+        fi
     }
 
     # Picom Configuration for VMs
@@ -741,9 +838,11 @@ install_optional_apps() {
     ask_install "Text editor? (geany)" geany
 
     if ask_yes "Bluetooth? (bluez, for the bluetooth menu)"; then
-        run_package_install "Optional: Bluetooth" pacman "bluez bluez-utils"
+        bt_packages="bluez bluez-utils"
+        is_systemd || bt_packages="$bt_packages bluez-runit"
+        run_package_install "Optional: Bluetooth" pacman "$bt_packages"
         if command -v bluetoothctl >/dev/null 2>&1; then
-            sudo systemctl enable --now bluetooth.service
+            enable_service bluetooth.service bluetoothd bluetooth
         fi
     fi
     sleep 2
@@ -879,16 +978,36 @@ final_prompt() {
 initial_checks
 welcome
 add_gh0stzk_repo
-add_chaotic_repo
+if is_systemd; then
+    add_chaotic_repo
+fi
 
 step "Refreshing package databases"
-has_battery && deps_official="$deps_official power-profiles-daemon"
+official_packages="$deps_official"
+is_systemd && official_packages="$official_packages $deps_arch"
+has_battery && official_packages="$official_packages power-profiles-daemon"
 sudo pacman -Syy
-install_packages "Installing official repository packages" pacman "$deps_official"
+install_packages "Installing official repository packages" pacman "$official_packages"
+
+if ! is_systemd; then
+    # runit service scripts live in separate packages on Artix.
+    runit_deps="elogind-runit dbus-runit networkmanager-runit"
+    has_battery && runit_deps="$runit_deps power-profiles-daemon-runit"
+    install_packages "Installing the runit service packages" pacman "$runit_deps"
+fi
+
 install_packages "Installing the gh0stzk packages" pacman "$deps_gh0stzk"
-install_packages "Installing the Chaotic-AUR packages" pacman "$deps_chaotic"
+if is_systemd; then
+    install_packages "Installing the Chaotic-AUR packages" pacman "$deps_chaotic"
+fi
 ensure_paru
-install_packages "Installing the AUR packages" aur "$deps_aur"
+if is_systemd; then
+    install_packages "Installing the AUR packages" aur "$deps_aur"
+else
+    # No Chaotic-AUR on Artix, and four official Arch packages are missing:
+    # build all of them from the AUR together with the rest.
+    install_packages "Installing the AUR packages" aur "$deps_aur $deps_chaotic $deps_artix_aur"
+fi
 
 show_source
 install_optional_apps

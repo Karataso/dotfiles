@@ -42,7 +42,7 @@ Logout,bspc quit,system-log-out
 
 ^tag(exit)
 Block computer,ScreenLocker -r,system-lock-screen
-Reboot,systemctl reboot,system-reboot
-Shutdown,systemctl poweroff,system-shutdown
+Reboot,loginctl reboot,system-reboot
+Shutdown,loginctl poweroff,system-shutdown
 
 ^tag(lx-apps)

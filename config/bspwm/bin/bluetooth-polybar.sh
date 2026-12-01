@@ -5,7 +5,7 @@
 # Features:
 # - Single-pass config file parsing
 # - Hardware presence validation
-# - Service status checks with systemd
+# - Service status checks
 # - Graceful error handling for missing configs
 # - Efficient command execution
 # gh0stzk — GPL-3.0 | https://github.com/gh0stzk/dotfiles
@@ -29,8 +29,8 @@ read_power_colors() {
 
 # Main Check Function
 get_bt_status() {
-    # Check systemd service state
-    systemctl is-active bluetooth.service >/dev/null 2>&1 || return 1
+    # bluetoothd runs under any init; check the daemon directly.
+    pgrep -x bluetoothd >/dev/null 2>&1 || return 1
 
     # Get power state efficiently
     bluetoothctl show | grep -q "Powered: yes" && return 0 || return 2

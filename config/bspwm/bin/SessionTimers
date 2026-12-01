@@ -1,0 +1,18 @@
+#!/bin/sh
+# SessionTimers - the three periodic jobs that are systemd user timers on Arch.
+# bspwmrc starts this on runit, so the jobs inherit DISPLAY and the session bus
+# (notify-send, polybar-msg and eww need them) and stop when bspwm does.
+# gh0stzk — GPL-3.0 | https://github.com/gh0stzk/dotfiles
+
+bin="$HOME/.config/bspwm/bin"
+tick=0
+
+while pgrep -x bspwm >/dev/null 2>&1; do
+    # 10s tick: power profile each tick, battery each minute, updates every
+    # 15 minutes (90 ticks).
+    "$bin"/PowerProfile
+    [ $((tick % 6)) -eq 0 ] && "$bin"/BatteryNotify
+    [ $((tick % 90)) -eq 0 ] && "$bin"/Updates --sync-polybar
+    tick=$((tick + 1))
+    sleep 10
+done
