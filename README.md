@@ -172,8 +172,9 @@ Any package that fails twice is listed in `~/missing_apps.txt`.
 ### Bare Artix
 
 [`ArtixInstaller`](ArtixInstaller) builds the minimal runit system this rice is tested on: one ext4 root,
-GRUB, a wheel user and NetworkManager, nothing else. Run it as root from the Artix runit live ISO after
-connecting to the network; it wipes the disk you pick.
+GRUB, a wheel user and NetworkManager, nothing else. On bare metal it detects the GPU/network hardware
+and offers only the matching firmware splits (or all/none); VMs get none. Run it as root from the Artix
+runit live ISO after connecting to the network; it wipes the disk you pick.
 
 ```sh
 curl -O https://raw.githubusercontent.com/Karataso/dotfiles/artix-runit/ArtixInstaller

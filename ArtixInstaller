@@ -38,8 +38,9 @@ for cmd in basestrap fstabgen; do
     command -v "$cmd" >/dev/null 2>&1 || die "$cmd is missing; run this from the Artix live ISO."
 done
 
-# linux-firmware is a meta package that pulls every vendor's firmware. A VM
-# needs none of it; on bare metal ask, because Wi-Fi and GPUs often do.
+# linux-firmware is a meta package that pulls every vendor (NVIDIA alone is
+# ~104 MB, Intel ~150 MB, Qualcomm ~210 MB). A VM needs none of it; on bare
+# metal install only the split packages the hardware matches.
 is_vm() {
     grep -qiw hypervisor /proc/cpuinfo && return 0
     for f in /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name; do
@@ -48,15 +49,67 @@ is_vm() {
     return 1
 }
 
+add_fw() {
+    case " $firmware_list " in
+        *" $1 "*) ;;
+        *) firmware_list="$firmware_list $1" ;;
+    esac
+}
+
+detect_firmware() {
+    firmware_list=""
+    pci=""
+    command -v lspci >/dev/null 2>&1 && pci=$(lspci -Dnn 2>/dev/null || true)
+    usb=""
+    command -v lsusb >/dev/null 2>&1 && usb=$(lsusb 2>/dev/null || true)
+
+    # Display controllers: 0300 VGA, 0302 3D, 0380 display.
+    gpu=$(printf '%s\n' "$pci" | grep -E '\[(0300|0302|0380)\]' || true)
+    case "$gpu" in *'[1002:'*) add_fw linux-firmware-amdgpu; add_fw linux-firmware-radeon; add_fw linux-firmware-amd ;; esac
+    case "$gpu" in *'[10de:'*) add_fw linux-firmware-nvidia ;; esac
+    case "$gpu" in *'[8086:'*) add_fw linux-firmware-intel ;; esac
+    grep -qm1 AuthenticAMD /proc/cpuinfo && add_fw linux-firmware-amd
+
+    # Network controllers: 0200 ethernet, 0280 wifi.
+    net=$(printf '%s\n' "$pci" | grep -E '\[(0200|0280)\]' || true)
+    case "$net" in *'[8086:'*) add_fw linux-firmware-intel ;; esac
+    case "$net" in *'[10ec:'*) add_fw linux-firmware-realtek ;; esac
+    case "$net" in *'[14e4:'*) add_fw linux-firmware-broadcom; add_fw linux-firmware-bnx2x ;; esac
+    case "$net" in *'[168c:'*) add_fw linux-firmware-atheros ;; esac
+    case "$net" in *'[14c3:'*) add_fw linux-firmware-mediatek ;; esac
+    case "$net" in *'[1814:'*) add_fw linux-firmware-mediatek ;; esac
+    case "$net" in *'[17cb:'*) add_fw linux-firmware-qcom ;; esac
+    case "$net" in *'[11ab:'*) add_fw linux-firmware-marvell ;; esac
+    case "$net" in *'[15b3:'*) add_fw linux-firmware-mellanox ;; esac
+    case "$net" in *'[1077:'*) add_fw linux-firmware-qlogic ;; esac
+
+    # USB Wi-Fi/Bluetooth dongles.
+    case "$usb" in *'ID 8087:'*) add_fw linux-firmware-intel ;; esac
+    case "$usb" in *'ID 0bda:'*) add_fw linux-firmware-realtek ;; esac
+    case "$usb" in *'ID 0e8d:'*|*'ID 148f:'*) add_fw linux-firmware-mediatek ;; esac
+    case "$usb" in *'ID 0cf3:'*) add_fw linux-firmware-atheros ;; esac
+    case "$usb" in *'ID 0a5c:'*|*'ID 04ca:'*|*'ID 13d3:'*|*'ID 0489:'*) add_fw linux-firmware-broadcom ;; esac
+
+    # Firmware no vendor split owns (sensors, codecs, misc).
+    add_fw linux-firmware-other
+    printf '%s\n' "$firmware_list"
+}
+
 firmware_pkg=""
 if is_vm; then
     say "Virtual machine detected; skipping linux-firmware."
 else
-    printf 'Install linux-firmware? It is a meta package with every vendor (large). [Y/n]: '
-    read -r install_firmware
-    case "$install_firmware" in
-        [Nn]*) ;;
-        *) firmware_pkg="linux-firmware" ;;
+    ensure_live_pkg pciutils lspci
+    ensure_live_pkg usbutils lsusb
+    detected=$(detect_firmware)
+    detected=${detected# }
+    say "Firmware detected: $detected"
+    printf 'Install [d]etected / [a]ll / [n]one? [d]: '
+    read -r firmware_choice
+    case "$firmware_choice" in
+        [Aa]*) firmware_pkg="linux-firmware" ;;
+        [Nn]*) firmware_pkg="" ;;
+        *) firmware_pkg="$detected" ;;
     esac
 fi
 
@@ -120,10 +173,12 @@ fstabgen -U "$MNT" >> "$MNT/etc/fstab"
 cp /etc/resolv.conf "$MNT/etc/resolv.conf"
 
 say "Configuring the new system"
-printf 'Timezone [UTC]: '
+printf 'Timezone [UTC] (Region/City, e.g. Europe/Berlin): '
 read -r timezone
 timezone=${timezone:-UTC}
-[ -f "/usr/share/zoneinfo/$timezone" ] || die "unknown timezone: $timezone"
+case "$timezone" in [Uu][Tt][Cc]) timezone=UTC ;; esac
+[ -f "/usr/share/zoneinfo/$timezone" ] ||
+    die "unknown timezone: $timezone (use Region/City, e.g. Europe/Berlin; ls /usr/share/zoneinfo)"
 
 printf 'Hostname [artix]: '
 read -r hostname
