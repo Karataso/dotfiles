@@ -176,9 +176,13 @@ Any package that fails twice is listed in `~/missing_apps.txt`.
 ### Bare Artix
 
 [`ArtixInstaller`](ArtixInstaller) builds the minimal runit system i test on: one ext4 root, GRUB, a
-wheel user and NetworkManager, nothing else. On bare metal it detects the GPU/network hardware and only
-offers the matching firmware splits (or all/none); VMs get none. Run it as root from the Artix **runit**
-live ISO after connecting to the network. it wipes the disk you pick, so dont pick the wrong one.
+wheel user, NetworkManager and an optional swap file, nothing else. On bare metal it detects the
+GPU/network hardware and only offers the matching firmware splits (or all/none); VMs get none. Run it as
+root from the Artix **runit** live ISO after connecting to the network. it wipes the disk you pick, so
+dont pick the wrong one.
+
+It asks for a swap file size (default 4G, `0` skips it). suspend works through elogind without swap;
+hibernation is not configured.
 
 ```sh
 curl -O https://raw.githubusercontent.com/Karataso/dotfiles/main/ArtixInstaller

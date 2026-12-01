@@ -2,8 +2,8 @@
 # ArtixInstaller - minimal Artix Linux (runit) base for testing this rice.
 #
 # Run as root from the Artix runit live ISO. It wipes one disk, installs a
-# bare base system (no desktop), sets up GRUB, one wheel user and
-# NetworkManager. Reboot, log in, then clone this repo and run RiceInstaller.
+# bare base system (no desktop), sets up an optional swap file, GRUB, one wheel
+# user and NetworkManager. Reboot, log in, then clone this repo and run RiceInstaller.
 #
 # gh0stzk — GPL-3.0 | https://github.com/Karataso/dotfiles
 
@@ -158,8 +158,29 @@ if [ "$boot_mode" = uefi ]; then
     mount "$efi" "$MNT/boot"
 fi
 
-cleanup() { umount -R "$MNT" 2>/dev/null || true; }
+cleanup() {
+    [ -n "$swapfile" ] && swapoff "$swapfile" 2>/dev/null || true
+    umount -R "$MNT" 2>/dev/null || true
+}
+swapfile=""
 trap cleanup EXIT INT TERM
+
+# Swap keeps normal use from choking when RAM fills up. Hibernation is not
+# configured (that needs resume= and a bigger swap), but suspend works without it.
+printf 'Swap file size in GiB (0 = none) [4]: '
+read -r swap_gib
+swap_gib=${swap_gib:-4}
+case "$swap_gib" in
+    *[!0-9]*) die "swap size must be a whole number of GiB." ;;
+esac
+if [ "$swap_gib" -gt 0 ]; then
+    say "Creating a ${swap_gib}G swap file"
+    swapfile="$MNT/swapfile"
+    fallocate -l "${swap_gib}G" "$swapfile" || die "could not create the swap file; try a smaller size."
+    chmod 600 "$swapfile"
+    mkswap "$swapfile" >/dev/null || die "mkswap failed."
+    swapon "$swapfile" || die "swapon failed."
+fi
 
 base_packages="base base-devel linux mkinitcpio tzdata artix-keyring
     artix-mirrorlist runit elogind-runit dbus-runit networkmanager-runit
@@ -170,6 +191,9 @@ say "Installing the minimal base (downloads several hundred MB)"
 # shellcheck disable=SC2086
 basestrap "$MNT" $base_packages || die "basestrap failed."
 fstabgen -U "$MNT" >> "$MNT/etc/fstab"
+if [ -n "$swapfile" ]; then
+    printf '/swapfile none swap defaults 0 0\n' >> "$MNT/etc/fstab"
+fi
 cp /etc/resolv.conf "$MNT/etc/resolv.conf"
 
 say "Configuring the new system"
@@ -256,8 +280,14 @@ chroot "$MNT" /root/minimal-setup.sh
 rm -f "$MNT/root/minimal-setup.sh"
 
 say "Unmounting"
-umount -R "$MNT" || true
+cleanup
 trap - EXIT INT TERM
+
+if [ -n "$swapfile" ]; then
+    swap_note="Swap: ${swap_gib}G file at /swapfile."
+else
+    swap_note="Swap: none."
+fi
 
 cat <<EOF
 
@@ -267,5 +297,6 @@ Then install the rice:
   git clone https://github.com/Karataso/dotfiles ~/dotfiles
   ~/dotfiles/RiceInstaller
 
-No swap, one ext4 root, GRUB, and NetworkManager are set up.
+One ext4 root, GRUB, and NetworkManager are set up.
+$swap_note
 EOF
