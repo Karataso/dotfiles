@@ -16,18 +16,50 @@ say() { printf '\n==> %s\n' "$*"; }
 
 [ "$(id -u)" -eq 0 ] || die "run this as root, from the Artix live ISO."
 
-for cmd in basestrap fstabgen sgdisk mkfs.ext4 lsblk; do
-    command -v "$cmd" >/dev/null 2>&1 || die "$cmd is missing; run this from the Artix live ISO."
-done
-
 if [ -d /sys/firmware/efi ]; then
     boot_mode=uefi
-    command -v mkfs.fat >/dev/null 2>&1 || die "mkfs.fat is missing (dosfstools)."
 else
     boot_mode=bios
 fi
 
 ping -c1 -W3 artixlinux.org >/dev/null 2>&1 || die "no internet; connect first (nmtui)."
+
+# The live ISO is not guaranteed to carry these anymore.
+ensure_live_pkg() {
+    command -v "$2" >/dev/null 2>&1 && return
+    say "Installing $1 on the live ISO"
+    pacman -Sy --noconfirm --needed "$1" || die "could not install $1 on the live ISO."
+}
+ensure_live_pkg gptfdisk sgdisk
+ensure_live_pkg e2fsprogs mkfs.ext4
+[ "$boot_mode" = uefi ] && ensure_live_pkg dosfstools mkfs.fat
+
+for cmd in basestrap fstabgen; do
+    command -v "$cmd" >/dev/null 2>&1 || die "$cmd is missing; run this from the Artix live ISO."
+done
+
+# linux-firmware is a meta package that pulls every vendor's firmware. A VM
+# needs none of it; on bare metal ask, because Wi-Fi and GPUs often do.
+is_vm() {
+    grep -qiw hypervisor /proc/cpuinfo && return 0
+    for f in /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name; do
+        grep -qiE 'qemu|kvm|virtualbox|vmware|innotek|microsoft|bochs|xen|parallels|bhyve' "$f" 2>/dev/null && return 0
+    done
+    return 1
+}
+
+firmware_pkg=""
+if is_vm; then
+    say "Virtual machine detected; skipping linux-firmware."
+else
+    printf 'Install linux-firmware? It is a meta package with every vendor (large). [Y/n]: '
+    read -r install_firmware
+    case "$install_firmware" in
+        [Nn]*) ;;
+        *) firmware_pkg="linux-firmware" ;;
+    esac
+fi
+
 mountpoint -q "$MNT" && die "$MNT is already mounted; unmount it first."
 [ "$(lsblk -dnpo NAME | wc -l)" -gt 0 ] || die "no disks found."
 
@@ -76,11 +108,12 @@ fi
 cleanup() { umount -R "$MNT" 2>/dev/null || true; }
 trap cleanup EXIT INT TERM
 
-say "Installing the minimal base (downloads several hundred MB)"
-base_packages="base base-devel linux linux-firmware mkinitcpio tzdata artix-keyring
+base_packages="base base-devel linux mkinitcpio tzdata artix-keyring
     artix-mirrorlist runit elogind-runit dbus-runit networkmanager-runit
-    networkmanager sudo shadow git nano grub"
+    networkmanager sudo shadow git nano grub $firmware_pkg"
 [ "$boot_mode" = uefi ] && base_packages="$base_packages efibootmgr"
+
+say "Installing the minimal base (downloads several hundred MB)"
 # shellcheck disable=SC2086
 basestrap "$MNT" $base_packages || die "basestrap failed."
 fstabgen -U "$MNT" >> "$MNT/etc/fstab"
