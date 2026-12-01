@@ -169,6 +169,19 @@ The installer:
 
 Any package that fails twice is listed in `~/missing_apps.txt`.
 
+### Bare Artix
+
+[`ArtixInstaller`](ArtixInstaller) builds the minimal runit system this rice is tested on: one ext4 root,
+GRUB, a wheel user and NetworkManager, nothing else. Run it as root from the Artix runit live ISO after
+connecting to the network; it wipes the disk you pick.
+
+```sh
+curl -O https://raw.githubusercontent.com/Karataso/dotfiles/artix-runit/ArtixInstaller
+sh ArtixInstaller
+```
+
+Reboot, log in, and run the two commands above.
+
 > [!IMPORTANT]
 > These are tuned for **1600x900 at 96 DPI on one monitor**. On other resolutions or DPI you will want to
 > adjust bar heights, fonts and paddings in the rice's `theme-config.bash`.

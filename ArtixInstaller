@@ -1,0 +1,184 @@
+#!/bin/sh
+# ArtixInstaller - minimal Artix Linux (runit) base for testing this rice.
+#
+# Run as root from the Artix runit live ISO. It wipes one disk, installs a
+# bare base system (no desktop), sets up GRUB, one wheel user and
+# NetworkManager. Reboot, log in, then clone this repo and run RiceInstaller.
+#
+# gh0stzk — GPL-3.0 | https://github.com/Karataso/dotfiles
+
+set -eu
+
+MNT=/mnt
+
+die() { printf '\nError: %s\n' "$*" >&2; exit 1; }
+say() { printf '\n==> %s\n' "$*"; }
+
+[ "$(id -u)" -eq 0 ] || die "run this as root, from the Artix live ISO."
+
+for cmd in basestrap fstabgen sgdisk mkfs.ext4 lsblk; do
+    command -v "$cmd" >/dev/null 2>&1 || die "$cmd is missing; run this from the Artix live ISO."
+done
+
+if [ -d /sys/firmware/efi ]; then
+    boot_mode=uefi
+    command -v mkfs.fat >/dev/null 2>&1 || die "mkfs.fat is missing (dosfstools)."
+else
+    boot_mode=bios
+fi
+
+ping -c1 -W3 artixlinux.org >/dev/null 2>&1 || die "no internet; connect first (nmtui)."
+mountpoint -q "$MNT" && die "$MNT is already mounted; unmount it first."
+[ "$(lsblk -dnpo NAME | wc -l)" -gt 0 ] || die "no disks found."
+
+say "Available disks"
+lsblk -dnpo NAME,SIZE,MODEL
+
+printf '\nDisk to wipe (e.g. /dev/vda): '
+read -r disk
+[ -b "$disk" ] || die "not a block device: $disk"
+
+if lsblk -no MOUNTPOINT "$disk" 2>/dev/null | grep -q '[^[:space:]]'; then
+    die "$disk has mounted partitions; unmount them first."
+fi
+
+printf 'This erases ALL DATA on %s. Type ERASE to continue: ' "$disk"
+read -r answer
+[ "$answer" = ERASE ] || die "cancelled."
+
+say "Partitioning $disk ($boot_mode)"
+case "$disk" in
+    *nvme*|*mmcblk*) part="${disk}p" ;;
+    *) part="$disk" ;;
+esac
+
+sgdisk -Z "$disk"
+if [ "$boot_mode" = uefi ]; then
+    sgdisk -n 1:0:+512M -t 1:ef00 -c 1:EFI "$disk"
+    sgdisk -n 2:0:0 -t 2:8300 -c 2:ROOT "$disk"
+    efi="${part}1"
+    root="${part}2"
+    mkfs.fat -F32 "$efi"
+else
+    sgdisk -n 1:0:+8M -t 1:ef02 -c 1:BIOSBOOT "$disk"
+    sgdisk -n 2:0:0 -t 2:8300 -c 2:ROOT "$disk"
+    root="${part}2"
+fi
+mkfs.ext4 -F "$root"
+
+mkdir -p "$MNT"
+mount "$root" "$MNT"
+if [ "$boot_mode" = uefi ]; then
+    mkdir -p "$MNT/boot"
+    mount "$efi" "$MNT/boot"
+fi
+
+cleanup() { umount -R "$MNT" 2>/dev/null || true; }
+trap cleanup EXIT INT TERM
+
+say "Installing the minimal base (downloads several hundred MB)"
+base_packages="base base-devel linux linux-firmware mkinitcpio tzdata artix-keyring
+    artix-mirrorlist runit elogind-runit dbus-runit networkmanager-runit
+    networkmanager sudo shadow git nano grub"
+[ "$boot_mode" = uefi ] && base_packages="$base_packages efibootmgr"
+# shellcheck disable=SC2086
+basestrap "$MNT" $base_packages || die "basestrap failed."
+fstabgen -U "$MNT" >> "$MNT/etc/fstab"
+cp /etc/resolv.conf "$MNT/etc/resolv.conf"
+
+say "Configuring the new system"
+printf 'Timezone [UTC]: '
+read -r timezone
+timezone=${timezone:-UTC}
+[ -f "/usr/share/zoneinfo/$timezone" ] || die "unknown timezone: $timezone"
+
+printf 'Hostname [artix]: '
+read -r hostname
+hostname=${hostname:-artix}
+printf '%s' "$hostname" | grep -Eq '^[a-zA-Z0-9][a-zA-Z0-9.-]*$' || die "invalid hostname: $hostname"
+
+printf 'Username [artix]: '
+read -r username
+username=${username:-artix}
+printf '%s' "$username" | grep -Eq '^[a-z_][a-z0-9_-]{0,31}$' || die "invalid username: $username"
+
+printf 'Password for %s: ' "$username"
+stty -echo
+read -r userpass
+stty echo
+printf '\n'
+printf 'Root password: '
+stty -echo
+read -r rootpass
+stty echo
+printf '\n'
+[ -n "$userpass" ] && [ -n "$rootpass" ] || die "passwords cannot be empty."
+
+printf 'root:%s\n%s:%s\n' "$rootpass" "$username" "$userpass" > "$MNT/root/.passwords"
+chmod 600 "$MNT/root/.passwords"
+
+cat > "$MNT/root/minimal-setup.sh" <<EOF
+#!/bin/sh
+set -eu
+ln -sf /usr/share/zoneinfo/$timezone /etc/localtime
+hwclock --systohc || echo "warning: could not set the hardware clock" >&2
+printf 'en_US.UTF-8 UTF-8\n' > /etc/locale.gen
+locale-gen
+printf 'LANG=en_US.UTF-8\n' > /etc/locale.conf
+printf '%s\n' '$hostname' > /etc/hostname
+printf '127.0.0.1 localhost\n127.0.1.1 %s.localdomain %s\n' '$hostname' '$hostname' > /etc/hosts
+id '$username' >/dev/null 2>&1 || useradd -m -G wheel -s /bin/bash '$username'
+chpasswd < /root/.passwords
+rm -f /root/.passwords
+sed -i 's/^# %wheel ALL=(ALL:ALL) ALL/%wheel ALL=(ALL:ALL) ALL/' /etc/sudoers
+pacman-key --init
+pacman-key --populate artix
+for svc in dbus elogind NetworkManager; do
+    if [ -d "/etc/runit/sv/\$svc" ]; then
+        ln -sf "/etc/runit/sv/\$svc" /etc/runit/runsvdir/default/
+    else
+        echo "warning: runit service \$svc not found" >&2
+    fi
+done
+EOF
+
+if [ "$boot_mode" = uefi ]; then
+    cat >> "$MNT/root/minimal-setup.sh" <<'EOF'
+grub-install --target=x86_64-efi --efi-directory=/boot --bootloader-id=Artix ||
+    grub-install --target=x86_64-efi --efi-directory=/boot --removable --no-nvram
+EOF
+else
+    printf 'grub-install --target=i386-pc %s\n' "$disk" >> "$MNT/root/minimal-setup.sh"
+fi
+cat >> "$MNT/root/minimal-setup.sh" <<'EOF'
+mkinitcpio -P
+grub-mkconfig -o /boot/grub/grub.cfg
+EOF
+chmod +x "$MNT/root/minimal-setup.sh"
+
+say "Entering the chroot"
+mount -t proc /proc "$MNT/proc"
+mount --rbind /sys "$MNT/sys"
+mount --make-rslave "$MNT/sys"
+mount --rbind /dev "$MNT/dev"
+mount --make-rslave "$MNT/dev"
+mount --rbind /run "$MNT/run"
+mount --make-rslave "$MNT/run"
+chroot "$MNT" /root/minimal-setup.sh
+rm -f "$MNT/root/minimal-setup.sh"
+
+say "Unmounting"
+umount -R "$MNT" || true
+trap - EXIT INT TERM
+
+cat <<EOF
+
+Done. Reboot, remove the live ISO, and log in as $username.
+
+Then install the rice:
+  git clone -b artix-runit https://github.com/Karataso/dotfiles ~/dotfiles
+  ~/dotfiles/RiceInstaller
+
+No swap, one ext4 root, GRUB, and NetworkManager are set up. Once the branch
+is merged, clone without -b artix-runit.
+EOF
