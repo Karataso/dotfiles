@@ -181,8 +181,8 @@ GPU/network hardware and only offers the matching firmware splits (or all/none);
 root from the Artix **runit** live ISO after connecting to the network. it wipes the disk you pick, so
 dont pick the wrong one.
 
-It asks for a swap file size (default 4G, `0` skips it). suspend works through elogind without swap;
-hibernation is not configured.
+It asks for a swap file size in gigabytes: press enter and it uses your RAM size, type `0` and it skips
+swap. suspend works through elogind without swap; hibernation is not configured.
 
 ```sh
 curl -O https://raw.githubusercontent.com/Karataso/dotfiles/main/ArtixInstaller

@@ -167,16 +167,18 @@ trap cleanup EXIT INT TERM
 
 # Swap keeps normal use from choking when RAM fills up. Hibernation is not
 # configured (that needs resume= and a bigger swap), but suspend works without it.
-printf 'Swap file size in GiB (0 = none) [4]: '
-read -r swap_gib
-swap_gib=${swap_gib:-4}
-case "$swap_gib" in
-    *[!0-9]*) die "swap size must be a whole number of GiB." ;;
+# Blank means "same as RAM"; 0 means none. MemTotal is in kB, so this is GB.
+ram_gb=$(( ($(awk '/MemTotal/{print $2}' /proc/meminfo) + 500000) / 1000000 ))
+printf 'Swap file size in GB (0 = none) [%s]: ' "$ram_gb"
+read -r swap_gb
+swap_gb=${swap_gb:-$ram_gb}
+case "$swap_gb" in
+    *[!0-9]*) die "swap size must be a whole number of GB." ;;
 esac
-if [ "$swap_gib" -gt 0 ]; then
-    say "Creating a ${swap_gib}G swap file"
+if [ "$swap_gb" -gt 0 ]; then
+    say "Creating a ${swap_gb}GB swap file"
     swapfile="$MNT/swapfile"
-    fallocate -l "${swap_gib}G" "$swapfile" || die "could not create the swap file; try a smaller size."
+    fallocate -l "${swap_gb}GB" "$swapfile" || die "could not create the swap file; try a smaller size."
     chmod 600 "$swapfile"
     mkswap "$swapfile" >/dev/null || die "mkswap failed."
     swapon "$swapfile" || die "swapon failed."
@@ -284,7 +286,7 @@ cleanup
 trap - EXIT INT TERM
 
 if [ -n "$swapfile" ]; then
-    swap_note="Swap: ${swap_gib}G file at /swapfile."
+    swap_note="Swap: ${swap_gb}GB file at /swapfile."
 else
     swap_note="Swap: none."
 fi
