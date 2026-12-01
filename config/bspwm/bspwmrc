@@ -87,6 +87,15 @@ run clipcatd
 # Launch polkit
 run lxpolkit
 
+# Lock on idle and before sleep; elogind tells light-locker about the suspend.
+command -v light-locker >/dev/null 2>&1 && run light-locker
+
+# Put back the brightness from the last session; Brightness saves it on change.
+brightness_state="${XDG_CACHE_HOME:-$HOME/.cache}/bspwm/brightness"
+if [ -r "$brightness_state" ] && command -v brightnessctl >/dev/null 2>&1; then
+  brightnessctl -q set "$(cat "$brightness_state")%" 2>/dev/null
+fi
+
 # runit has no user services and no socket activation, so the audio daemons
 # and MPD start with the session. mpd's pulse output needs pipewire-pulse up,
 # hence the short delay before starting it.

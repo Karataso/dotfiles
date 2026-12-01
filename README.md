@@ -81,6 +81,9 @@ saturated. pick one and switch whenever, no session restart needed.
 - **Laptop power profiles** — on a machine with a battery, a periodic check switches to `performance`
   while plugged in and `power-saver` on battery, and notifies only when the profile actually changes. A
   second check warns once at 15% and once at 5% per discharge, so the screen never dies silently.
+- **Laptop hardware** — closing the lid suspends on battery and AC, `light-locker` locks the screen on
+  idle and before sleep, and the last brightness comes back at login. Lid rules and power profiles only
+  apply when the machine actually has a battery.
 - **Five wallpaper engines**, chosen per theme: `Random`, `CustomDir`, `Default`, `Animated` (mp4/mkv/gif
   via xwinwrap) and `Slideshow`.
 - **RiceEditor** — a small app for the current theme's visual options (borders, shadows, blur, opacity,
@@ -144,7 +147,8 @@ installed.
 > Artix Linux with runit only. Not OpenRC, not dinit, definitely not systemd. The installer assumes a
 > working install and a login manager; if no display manager is enabled, it sets up LightDM for you. It
 > builds paru and the AUR packages from source, and starts PipeWire, MPD and the three periodic jobs
-> from `bspwmrc` since runit has no user services.
+> from `bspwmrc` since runit has no user services. It also installs the unglamorous stuff: SOF audio
+> firmware, CPU microcode, chrony, a screen locker and VAAPI drivers when it finds Intel graphics.
 
 Read [`RiceInstaller`](RiceInstaller) before running it — it is a shell script, not a black box.
 
@@ -159,8 +163,9 @@ The installer:
 1. adds the gh0stzk repository,
 2. installs the package lists in `RiceInstaller` (`deps_official`, `deps_gh0stzk`, `deps_aur`,
    `deps_artix_aur`) — `--needed`, so anything already present is skipped — plus the runit service
-   packages and `power-profiles-daemon` on laptops. The packages Artix does not carry (`deps_artix_aur`)
-   come from the AUR instead,
+   packages, `chrony`, the microcode for your CPU, `light-locker`, and `power-profiles-daemon` on
+   laptops. Intel graphics get the VAAPI driver, AMD uses the one in mesa. The packages Artix does not
+   carry (`deps_artix_aur`) come from the AUR instead,
 3. asks which optional apps to install (Firefox, Geany, Bluetooth), none of them by default,
 4. backs up existing configs to `~/.RiceBackup/<timestamp>` (optional, asked),
 5. copies `config/*` into `~/.config` and sets up the session, the greeter, MPD, PipeWire and
@@ -176,10 +181,11 @@ Any package that fails twice is listed in `~/missing_apps.txt`.
 ### Bare Artix
 
 [`ArtixInstaller`](ArtixInstaller) builds the minimal runit system i test on: one ext4 root, GRUB, a
-wheel user, NetworkManager and an optional swap file, nothing else. On bare metal it detects the
-GPU/network hardware and only offers the matching firmware splits (or all/none); VMs get none. Run it as
-root from the Artix **runit** live ISO after connecting to the network. it wipes the disk you pick, so
-dont pick the wrong one.
+wheel user, NetworkManager, chrony and an optional swap file, nothing else. It also installs CPU
+microcode and the SOF audio firmware, and on a laptop it makes the lid suspend on AC as well as battery.
+On bare metal it detects the GPU/network hardware and only offers the matching firmware splits (or
+all/none); VMs get none. Run it as root from the Artix **runit** live ISO after connecting to the
+network. it wipes the disk you pick, so dont pick the wrong one.
 
 It asks for a swap file size in gigabytes: press enter and it uses your RAM size, type `0` and it skips
 swap. suspend works through elogind without swap; hibernation is not configured.

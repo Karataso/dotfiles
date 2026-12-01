@@ -49,6 +49,14 @@ is_vm() {
     return 1
 }
 
+# Laptops are machines with a battery; only they need lid handling.
+has_battery() {
+    for type in /sys/class/power_supply/*/type; do
+        [ "$(cat "$type" 2>/dev/null)" = "Battery" ] && return 0
+    done
+    return 1
+}
+
 add_fw() {
     case " $firmware_list " in
         *" $1 "*) ;;
@@ -184,17 +192,32 @@ if [ "$swap_gb" -gt 0 ]; then
     swapon "$swapfile" || die "swapon failed."
 fi
 
+# Closing the lid should sleep on AC too; elogind ignores that case by default.
+if has_battery; then
+    mkdir -p "$MNT/etc/elogind/logind.conf.d"
+    printf '[Login]\nHandleLidSwitch=suspend\nHandleLidSwitchExternalPower=suspend\n' \
+        > "$MNT/etc/elogind/logind.conf.d/10-lid.conf"
+fi
+
+# CPU microcode fixes stability and security bugs that the kernel cannot.
+ucode_pkg=""
+grep -qm1 GenuineIntel /proc/cpuinfo && ucode_pkg=intel-ucode
+grep -qm1 AuthenticAMD /proc/cpuinfo && ucode_pkg=amd-ucode
+
 base_packages="base base-devel linux mkinitcpio tzdata artix-keyring
     artix-mirrorlist runit elogind-runit dbus-runit networkmanager-runit
-    networkmanager sudo shadow git nano grub $firmware_pkg"
+    networkmanager sudo shadow git nano grub chrony chrony-runit
+    sof-firmware alsa-ucm-conf $ucode_pkg $firmware_pkg"
 [ "$boot_mode" = uefi ] && base_packages="$base_packages efibootmgr"
 
 say "Installing the minimal base (downloads several hundred MB)"
 # shellcheck disable=SC2086
 basestrap "$MNT" $base_packages || die "basestrap failed."
 fstabgen -U "$MNT" >> "$MNT/etc/fstab"
+# fstabgen already lists an active swap file; only add one if it missed it.
 if [ -n "$swapfile" ]; then
-    printf '/swapfile none swap defaults 0 0\n' >> "$MNT/etc/fstab"
+    grep -q '^/swapfile[[:space:]]' "$MNT/etc/fstab" ||
+        printf '/swapfile none swap defaults 0 0\n' >> "$MNT/etc/fstab"
 fi
 cp /etc/resolv.conf "$MNT/etc/resolv.conf"
 
@@ -241,13 +264,13 @@ locale-gen
 printf 'LANG=en_US.UTF-8\n' > /etc/locale.conf
 printf '%s\n' '$hostname' > /etc/hostname
 printf '127.0.0.1 localhost\n127.0.1.1 %s.localdomain %s\n' '$hostname' '$hostname' > /etc/hosts
-id '$username' >/dev/null 2>&1 || useradd -m -G wheel -s /bin/bash '$username'
+id '$username' >/dev/null 2>&1 || useradd -m -G wheel,video -s /bin/bash '$username'
 chpasswd < /root/.passwords
 rm -f /root/.passwords
 sed -i 's/^# %wheel ALL=(ALL:ALL) ALL/%wheel ALL=(ALL:ALL) ALL/' /etc/sudoers
 pacman-key --init
 pacman-key --populate artix
-for svc in dbus elogind NetworkManager; do
+for svc in dbus elogind NetworkManager chrony; do
     if [ -d "/etc/runit/sv/\$svc" ]; then
         ln -sf "/etc/runit/sv/\$svc" /etc/runit/runsvdir/default/
     else

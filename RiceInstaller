@@ -32,7 +32,7 @@ step() {
 # copy is downloaded, so the install always matches the code you are reading.
 dots_dir=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
 
-deps_official="base-devel bat bc brightnessctl bspwm dunst eza fastfetch feh ffmpeg ffmpegthumbnailer fzf thunar thunar-archive-plugin tumbler gvfs-mtp git imagemagick jq kitty libgsf libnotify libwebp maim mpc mpd mpv nano networkmanager noto-fonts noto-fonts-emoji ncmpcpp pamixer pacman-contrib papirus-icon-theme pass picom pipewire pipewire-pulse playerctl polybar poppler-glib lxsession python-gobject redshift rofi sxhkd wireplumber xarchiver xclip xdg-desktop-portal xdg-desktop-portal-gtk xdg-user-dirs xdo xdotool xsettingsd xorg-xdpyinfo xorg-xkill xorg-xprop xorg-xrandr xorg-xsetroot xorg-xwininfo xorg-xrdb unzip zim zip zsh zsh-autosuggestions zsh-history-substring-search zsh-syntax-highlighting ttf-inconsolata ttf-jetbrains-mono ttf-jetbrains-mono-nerd ttf-liberation ttf-terminus-nerd ttf-ubuntu-mono-nerd webp-pixbuf-loader"
+deps_official="base-devel bat bc brightnessctl bspwm dunst eza fastfetch feh ffmpeg ffmpegthumbnailer fzf thunar thunar-archive-plugin tumbler gvfs-mtp git imagemagick jq kitty libgsf libnotify libwebp maim mpc mpd mpv nano networkmanager noto-fonts noto-fonts-emoji ncmpcpp pamixer pacman-contrib papirus-icon-theme pass picom pipewire pipewire-pulse playerctl polybar poppler-glib lxsession python-gobject redshift rofi sxhkd wireplumber xarchiver xclip xdg-desktop-portal xdg-desktop-portal-gtk xdg-user-dirs xdo xdotool xsettingsd xorg-xdpyinfo xorg-xkill xorg-xprop xorg-xrandr xorg-xsetroot xorg-xwininfo xorg-xrdb unzip zim zip zsh zsh-autosuggestions zsh-history-substring-search zsh-syntax-highlighting ttf-inconsolata ttf-jetbrains-mono ttf-jetbrains-mono-nerd ttf-liberation ttf-terminus-nerd ttf-ubuntu-mono-nerd webp-pixbuf-loader alsa-ucm-conf sof-firmware light-locker libva-utils"
 # Artix does not carry these Arch packages; the AUR builds provide the same binaries.
 deps_artix_aur="clipcat-perf jgmenu-git xcolor-git lxpolkit-git"
 deps_gh0stzk="gh0stzk-gtk-themes gh0stzk-cursor-qogirr gh0stzk-icons-beautyline gh0stzk-icons-candy gh0stzk-icons-catppuccin-mocha gh0stzk-icons-dracula gh0stzk-icons-glassy gh0stzk-icons-gruvbox-plus-dark gh0stzk-icons-hack gh0stzk-icons-luv gh0stzk-icons-sweet-rainbow gh0stzk-icons-tokyo-night gh0stzk-icons-vimix-white gh0stzk-icons-zafiro gh0stzk-icons-zafiro-purple"
@@ -91,7 +91,7 @@ welcome() {
 
     repos_line="gh0stzk-dotfiles and the AUR"
     packages_line="official, gh0stzk and AUR"
-    services_line="PipeWire, MPD, NetworkManager, session timers"
+    services_line="PipeWire, MPD, NetworkManager, chrony, session timers"
 
     printf "%b" "${BLD}Installs the configuration in ${CBL}$dots_dir${CNC}${BLD} and sets this machine up to run it.${CNC}
 
@@ -587,6 +587,23 @@ configure_services() {
     # the session bus and DISPLAY that notify-send, polybar and eww need.
     enable_service NetworkManager networkmanager
 
+    # Clock sync: TLS and 2FA get weird fast when the clock drifts.
+    enable_service chrony
+
+    # brightnessctl writes through /sys/class/backlight, which the udev rule
+    # hands to the video group. Takes effect at the next login.
+    if ! id -nG "$USER" | grep -qw video; then
+        sudo usermod -aG video "$USER"
+        printf "%b\n" "${BLD}${CYE}Added $USER to the video group for brightness. Log out once.${CNC}"
+    fi
+
+    # Lid close suspends on battery and on AC; elogind ignores the AC case by default.
+    if has_battery; then
+        sudo mkdir -p /etc/elogind/logind.conf.d
+        printf '[Login]\nHandleLidSwitch=suspend\nHandleLidSwitchExternalPower=suspend\n' |
+            sudo tee /etc/elogind/logind.conf.d/10-lid.conf >/dev/null
+    fi
+
     if has_battery && command -v powerprofilesctl >/dev/null 2>&1; then
         printf "%b\n" "${BLD}${CYE}Enabling power profiles...${CNC}"
         enable_service power-profiles-daemon
@@ -824,19 +841,33 @@ welcome
 add_gh0stzk_repo
 
 step "Refreshing package databases"
-official_packages="$deps_official"
+ucode_pkg=""
+grep -qm1 GenuineIntel /proc/cpuinfo && ucode_pkg=intel-ucode
+grep -qm1 AuthenticAMD /proc/cpuinfo && ucode_pkg=amd-ucode
+
+# Intel's VAAPI driver is a separate package; AMD's radeonsi comes with mesa.
+vaapi_pkg=""
+grep -qs '0x8086' /sys/class/drm/card*/device/vendor && vaapi_pkg="intel-media-driver libva-intel-driver"
+
+official_packages="$deps_official chrony $ucode_pkg $vaapi_pkg"
 has_battery && official_packages="$official_packages power-profiles-daemon"
 sudo pacman -Syy
 install_packages "Installing official repository packages" pacman "$official_packages"
 
 # runit service scripts live in separate packages on Artix.
-runit_deps="elogind-runit dbus-runit networkmanager-runit"
+runit_deps="elogind-runit dbus-runit networkmanager-runit chrony-runit"
 has_battery && runit_deps="$runit_deps power-profiles-daemon-runit"
 install_packages "Installing the runit service packages" pacman "$runit_deps"
 
 install_packages "Installing the gh0stzk packages" pacman "$deps_gh0stzk"
 ensure_paru
 install_packages "Installing the AUR packages" aur "$deps_aur $deps_artix_aur"
+
+# Microcode only reaches the boot menu once grub.cfg is rebuilt.
+if [ -n "$ucode_pkg" ] && [ -f /boot/grub/grub.cfg ] && command -v grub-mkconfig >/dev/null 2>&1; then
+    printf "%b\n" "${BLD}${CYE}Adding CPU microcode to the boot menu...${CNC}"
+    sudo grub-mkconfig -o /boot/grub/grub.cfg >/dev/null
+fi
 
 show_source
 install_optional_apps
