@@ -65,7 +65,7 @@ case "$1" in
         ${FILEMANAGER:-thunar}
         ;;
     --browser)
-        ${BROWSER:-librewolf}
+        ${BROWSER:-firefox}
         ;;
     --editor)
         ${EDITOR:-geany}
