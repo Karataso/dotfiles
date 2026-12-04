@@ -81,9 +81,9 @@ saturated. pick one and switch whenever, no session restart needed.
 - **Laptop power profiles** — on a machine with a battery, a periodic check switches to `performance`
   while plugged in and `power-saver` on battery, and notifies only when the profile actually changes. A
   second check warns once at 15% and once at 5% per discharge, so the screen never dies silently.
-- **Laptop hardware** — closing the lid suspends on battery and AC, `light-locker` locks the screen on
-  idle and before sleep, and the last brightness comes back at login. Lid rules and power profiles only
-  apply when the machine actually has a battery.
+- **Laptop hardware** — closing the lid suspends on battery and AC, `xss-lock` runs the themed i3lock
+  screen on idle and before sleep, and the last brightness comes back at login. Lid rules and power
+  profiles only apply when the machine actually has a battery.
 - **Five wallpaper engines**, chosen per theme: `Random`, `CustomDir`, `Default`, `Animated` (mp4/mkv/gif
   via xwinwrap) and `Slideshow`.
 - **RiceEditor** — a small app for the current theme's visual options (borders, shadows, blur, opacity,
@@ -163,7 +163,7 @@ The installer:
 1. adds the gh0stzk repository,
 2. installs the package lists in `RiceInstaller` (`deps_official`, `deps_gh0stzk`, `deps_aur`,
    `deps_artix_aur`) — `--needed`, so anything already present is skipped — plus the runit service
-   packages, `chrony`, the microcode for your CPU, `light-locker`, and `power-profiles-daemon` on
+   packages, `chrony`, the microcode for your CPU, `xss-lock`, and `power-profiles-daemon` on
    laptops. Intel graphics get the VAAPI driver, AMD uses the one in mesa. The packages Artix does not
    carry (`deps_artix_aur`) come from the AUR instead,
 3. asks which optional apps to install (Firefox, Geany, Bluetooth), none of them by default,
