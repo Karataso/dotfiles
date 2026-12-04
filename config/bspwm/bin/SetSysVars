@@ -45,7 +45,11 @@ detect_network() {
     # Uses the default route's interface instead of "first UP link",
     # On boxes with both ethernet and wifi up, this follows whichever
     # one the kernel would actually route through (best metric).
-    ip route show default 2>/dev/null | awk '{print $5; exit}'
+    net=$(ip route show default 2>/dev/null | awk '{print $5; exit}')
+    [ -n "$net" ] && { printf '%s' "$net"; return; }
+    # No default route yet (NetworkManager still starting): any UP link
+    # beats an empty value, which would disable polybar's network module.
+    ip -o link show up 2>/dev/null | awk -F': ' '$2 != "lo" {sub(/@.*/, "", $2); print $2; exit}'
 }
 
 detect_graphics_card() {
