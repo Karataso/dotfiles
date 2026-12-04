@@ -7,7 +7,7 @@
 # Environment
 export VISUAL="${EDITOR}"
 export EDITOR='geany'
-export BROWSER='firefox'
+export BROWSER='librewolf'
 export FILEMANAGER='thunar'
 export IMGVIEWER='viewnior'
 export HISTORY_IGNORE="(ls|cd|pwd|exit|sudo reboot|history|cd -|cd ..)"
