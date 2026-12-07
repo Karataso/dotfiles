@@ -11,4 +11,11 @@ _write "$HOME/.config/bspwm/config/rofi-themes/shared.rasi" <<-EOF
     active: ${rofi_active};
     urgent: ${rofi_urgent};
 }
+
+/* The built-in theme paints textboxes white. Keep the text transparent so
+   the parent widget's background and text colour show through. */
+textbox {
+    background-color: transparent;
+    text-color: inherit;
+}
 EOF

@@ -7,3 +7,10 @@
     active: #9ece6a;
     urgent: #f7768e;
 }
+
+/* The built-in theme paints textboxes white. Keep the text transparent so
+   the parent widget's background and text colour show through. */
+textbox {
+    background-color: transparent;
+    text-color: inherit;
+}
