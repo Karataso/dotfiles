@@ -38,7 +38,7 @@ ctrl + alt + k
     OpenApps --keyboard
 
 # Emoji picker (copies the choice to the clipboard)
-super + e
+ctrl + alt + period
     OpenApps --emoji
 
 # Wallpaper selector
