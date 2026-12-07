@@ -175,9 +175,9 @@ The installer:
 3. asks which optional apps to install (Geany, Bluetooth), none of them by default. Firefox is
    already in the package list and is configured for dark mode with the built-in Gray theme,
 4. backs up existing configs to `~/.RiceBackup/<timestamp>` (optional, asked),
-5. copies `config/*` into `~/.config` and sets up the session, the greeter (enabled for next boot,
-   but parked with a runit `down` file so it does not grab the tty mid-install), MPD, PipeWire and
-   NetworkManager,
+5. copies `config/*` into `~/.config` and sets up the session, the greeter (on VT1, so the runit
+   gettys start at tty2; enabled for next boot, but parked with a runit `down` file so it does not grab
+   the console mid-install), MPD, PipeWire and NetworkManager,
 6. changes your login shell to zsh (through `sudo chsh`),
 7. asks about two extras, both off unless you say yes: OnlyOffice, and theming the GRUB boot menu
    with [Vimix](https://github.com/kalax2/grub2-theme-vimix) (it writes `/etc/default/grub`, keeping a

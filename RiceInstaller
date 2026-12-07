@@ -554,6 +554,21 @@ EOF
         set_lightdm_option greeter-session "$greeter_session" force
         set_lightdm_option user-session bspwm
         set_lightdm_option greeter-setup-script /usr/local/bin/dots-greeter
+
+        # Stock LightDM starts X on VT7 and keeps it there, so the runit getty
+        # on tty1 survives underneath the desktop. Put the greeter on VT1 and
+        # park the tty1 getty, leaving tty2-tty6 for the consoles.
+        if sudo grep -qE '^[#[:space:]]*minimum-vt=' "$lightdm_conf"; then
+            sudo sed -i 's|^[#[:space:]]*minimum-vt=.*|minimum-vt=1|' "$lightdm_conf"
+        elif sudo grep -q '^\[LightDM\]' "$lightdm_conf"; then
+            sudo sed -i '/^\[LightDM\]/a minimum-vt=1' "$lightdm_conf"
+        else
+            printf '[LightDM]\nminimum-vt=1\n' | sudo tee -a "$lightdm_conf" >/dev/null
+        fi
+
+        # A `down` file stops the getty from the next boot on without killing
+        # the tty1 session this installer may be running from.
+        sudo touch /etc/runit/sv/agetty-tty1/down
     else
         printf "%b\n" "${BLD}${CRE}LightDM config not found: ${CYE}${lightdm_conf}${CNC}"
     fi
