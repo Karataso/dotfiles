@@ -1,0 +1,37 @@
+#!/bin/sh
+# Description: rofi emoji picker. Picks from config/emoji.txt and puts the
+# chosen emoji on the X clipboard. The list is plain text, so typing in rofi
+# searches the emoji names as well as the glyphs.
+# gh0stzk — GPL-3.0 | https://github.com/gh0stzk/dotfiles
+
+emoji_file="$HOME/.config/bspwm/config/emoji.txt"
+[ -r "$emoji_file" ] || exit 0
+command -v rofi >/dev/null 2>&1 || exit 0
+
+selected=$(rofi \
+    -dmenu \
+    -i \
+    -p "Emoji" \
+    -mesg "Type to search · Enter copies to clipboard" \
+    -theme "$HOME/.config/bspwm/config/rofi-themes/Emoji.rasi" \
+    < "$emoji_file")
+
+[ -n "$selected" ] || exit 0
+
+emoji=$(printf '%s\n' "$selected" | awk '{print $1}')
+[ -n "$emoji" ] || exit 0
+
+if command -v wl-copy >/dev/null 2>&1 && [ -n "$WAYLAND_DISPLAY" ]; then
+    printf '%s' "$emoji" | wl-copy
+elif command -v xclip >/dev/null 2>&1; then
+    printf '%s' "$emoji" | xclip -selection clipboard
+elif command -v xsel >/dev/null 2>&1; then
+    printf '%s' "$emoji" | xsel --clipboard --input
+else
+    rofi -e "No clipboard tool found (install xclip)."
+    exit 1
+fi
+
+if command -v notify-send >/dev/null 2>&1; then
+    notify-send -a "Emoji" "Emoji copied" "$emoji"
+fi

@@ -334,6 +334,16 @@ install_dotfiles() {
         done
     done
 
+    # The battery profile picker only makes sense on a laptop. Desktops keep
+    # the battery module (polybar just shows nothing) but lose the click target.
+    if ! has_battery; then
+        rm -f "$HOME/.config/bspwm/bin/BatteryProfile"
+        for bar_cfg in "$HOME"/.config/bspwm/bars/*/modules.ini; do
+            [ -f "$bar_cfg" ] || continue
+            sed -i '/^click-left = BatteryProfile$/d' "$bar_cfg"
+        done
+    fi
+
     # Never leave .rice pointing at a theme that just went away
     if [ -f "$HOME/.config/bspwm/.rice" ]; then
         current_rice=$(cat "$HOME/.config/bspwm/.rice")

@@ -39,9 +39,9 @@ saturated. pick one and switch whenever, no session restart needed.
 |:-:|:-:|
 | <img src="config/bspwm/rices/Dev/preview.webp" alt="Dev rice"> | <img src="config/bspwm/rices/Grayscale/preview.webp" alt="Grayscale rice"> |
 
-| Silvia | H4ck3r |
+| Yamaku | H4ck3r |
 |:-:|:-:|
-| <img src="config/bspwm/rices/Silvia/preview.webp" alt="Silvia rice"> | <img src="config/bspwm/rices/H4ck3r/preview.webp" alt="H4ck3r rice"> |
+| <img src="config/bspwm/rices/Yamaku/preview.webp" alt="Yamaku rice"> | <img src="config/bspwm/rices/H4ck3r/preview.webp" alt="H4ck3r rice"> |
 
 ## What this fork changes
 
@@ -85,15 +85,17 @@ saturated. pick one and switch whenever, no session restart needed.
   second check warns once at 15% and once at 5% per discharge, so the screen never dies silently.
 - **Laptop hardware** — closing the lid suspends on battery and AC, `xss-lock` runs the themed i3lock
   screen on idle and before sleep, and the last brightness comes back at login. Lid rules and power
-  profiles only apply when the machine actually has a battery.
+  profiles only apply when the machine actually has a battery. Click the battery in the bar to pick a
+  power profile: the choice is a temporary override and the automatic charger rule resumes as soon as
+  you plug or unplug.
 - **Five wallpaper engines**, chosen per theme: `Random`, `CustomDir`, `Default`, `Animated` (mp4/mkv/gif
   via xwinwrap) and `Slideshow`.
 - **RiceEditor** — a small app for the current theme's visual options (borders, shadows, blur, opacity,
   animations, wallpaper engine) so you do not have to edit bash to change a corner radius.
 - **Scratchpad** — `ctrl + t` drops a terminal over whatever you are doing and puts it away again.
 - **Rofi applets** — app launcher, theme/rice selector, bar selector, wallpaper selector, network
-  manager, album downloader (`albumdown`), bluetooth, clipboard history, screenshot, power menu,
-  Android MTP mount, password manager (`pass`), tab switcher and launcher style selector.
+  manager, album downloader (`albumdown`), bluetooth, clipboard history, emoji picker, screenshot,
+  power menu, Android MTP mount, password manager (`pass`), tab switcher and launcher style selector.
 - **Keyboard layout with real variants** — `ctrl + alt + k` offers US, Latin American and European
   layouts including the international variants with dead keys and AltGr symbols. The choice is saved and
   re-applied on login, not lost at logout.
@@ -129,6 +131,7 @@ Applications live on `ctrl + alt`, window and workspace management on `super`, s
 | `super` + `alt` + `space` | Bar selector. |
 | `ctrl` + `alt` + `w`<br>`ctrl` + `alt` + `e`<br>`ctrl` + `alt` + `f`<br>`ctrl` + `alt` + `m`<br>`ctrl` + `alt` + `d` | Browser<br>File manager<br>Editor<br>Music player<br>Album downloader |
 | `ctrl` + `alt` + `s` | Takes a screenshot. |
+| `super` + `e` | Emoji picker (copies the choice to the clipboard). |
 | `ctrl` + `alt` + `p` | Power menu. |
 | `ctrl` + `alt` + `l` | Lock the screen. |
 | `super` + `w` | Wallpaper selector. |

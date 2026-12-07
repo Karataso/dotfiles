@@ -45,6 +45,9 @@ case "$1" in
 	--keyboard)
 		KeyBoardL
 		;;
+	--emoji)
+		EmojiPicker
+		;;
 	--music)
 		kitty --name=MusicTerm --class=FloaTerm -e ncmpcpp
 		;;

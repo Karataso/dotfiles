@@ -25,7 +25,7 @@ Dev,echo dev > ~/.config/bspwm/.rice ; ~/.config/bspwm/bin/Theme.sh,colors
 Grayscale,echo grayscale > ~/.config/bspwm/.rice ; ~/.config/bspwm/bin/Theme.sh,colors
 h4ck3r,echo h4ck3r > ~/.config/bspwm/.rice ; ~/.config/bspwm/bin/Theme.sh,colors
 Isabel,echo isabel > ~/.config/bspwm/.rice ; ~/.config/bspwm/bin/Theme.sh,colors
-Silvia,echo silvia > ~/.config/bspwm/.rice ; ~/.config/bspwm/bin/Theme.sh,colors
+Yamaku,echo Yamaku > ~/.config/bspwm/.rice ; ~/.config/bspwm/bin/Theme.sh,colors
 Sunset,echo sunset > ~/.config/bspwm/.rice ; ~/.config/bspwm/bin/Theme.sh,colors
 ^sep()
 

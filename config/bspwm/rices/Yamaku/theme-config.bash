@@ -1,4 +1,4 @@
-# Silvia theme: colours sourced by Theme.sh.
+# Yamaku theme: colours sourced by Theme.sh.
 # gh0stzk — GPL-3.0 | https://github.com/gh0stzk/dotfiles
 
 # (Gruvbox) colorscheme
@@ -85,7 +85,7 @@ jg_sel_fg="$bg"
 jg_sep="$black"
 
 # Rofi menu font and colors
-rofi_font="scientifica 12"
+rofi_font="JetBrainsMono NF Bold 10"
 rofi_background="$bg"
 rofi_bg_alt="$accent_color"
 rofi_background_alt="${bg}E0"
@@ -118,5 +118,5 @@ geany_theme="z0mbi3-Gruvbox"
 ENGINE="Default"
 
 CUSTOM_DIR="/path/to/your/wallpapers/directory"
-DEFAULT_WALL="$HOME/.config/bspwm/rices/Silvia/walls/wall-01.webp"
+DEFAULT_WALL="$HOME/.config/bspwm/rices/Yamaku/walls/wall-09.jpg"
 ANIMATED_WALL="$HOME/.config/bspwm/config/assets/animated_wall.mp4"

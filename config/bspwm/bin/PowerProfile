@@ -1,6 +1,8 @@
 #!/bin/sh
-# Set the power profile from the charger state. Runs from PowerProfile.timer;
-# stays quiet unless the profile actually changes, so no notification spam.
+# Set the power profile from the charger state. Runs from SessionTimers.
+# A profile picked with BatteryProfile is a manual override: it sticks until
+# the charger state changes, then this script drops it and follows the
+# automatic rule again. Stays quiet unless the profile actually changes.
 
 [ -d /sys/class/power_supply ] || exit 0
 command -v powerprofilesctl >/dev/null 2>&1 || exit 0
@@ -18,9 +20,23 @@ on_ac() {
 if on_ac; then
     profile="performance"
     reason="plugged in"
+    ac=1
 else
     profile="power-saver"
     reason="on battery"
+    ac=0
+fi
+
+state_file="${XDG_CACHE_HOME:-$HOME/.cache}/bspwm/power_profile"
+
+# A manual choice wins only while the charger state it was made in holds.
+if [ -r "$state_file" ]; then
+    read -r state_ac state_profile < "$state_file" 2>/dev/null
+    if [ "$state_ac" = "$ac" ]; then
+        [ -n "$state_profile" ] && exit 0
+    else
+        rm -f "$state_file"
+    fi
 fi
 
 [ "$(powerprofilesctl get 2>/dev/null)" = "$profile" ] && exit 0
