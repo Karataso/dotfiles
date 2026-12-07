@@ -19,17 +19,10 @@ wait_for_termination() {
     done
 }
 
-# Kill polybar or eww bars when you switch from the current theme to another
+# Kill the running polybar when switching from one theme to another
 if pgrep -x polybar >/dev/null 2>&1; then
     polybar-msg cmd quit >/dev/null 2>&1
     wait_for_termination polybar
-else
-    if pkill -f "eww.*bar" >/dev/null 2>&1; then
-        wait_for_termination "eww.*bar"
-    fi
-    if pkill -fx "bspc subscribe node_state" >/dev/null 2>&1; then
-        wait_for_termination "bspc subscribe node_state"
-    fi
 fi
 
 # Kill animated wallpaper if is active

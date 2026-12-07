@@ -1,7 +1,7 @@
 #!/bin/sh
 # SessionTimers - the three periodic jobs: power profile, battery warning and
 # updates. bspwmrc starts this so the jobs inherit DISPLAY and the session bus
-# (notify-send, polybar-msg and eww need them) and stop when bspwm does.
+# (notify-send and polybar-msg need them) and stop when bspwm does.
 # gh0stzk — GPL-3.0 | https://github.com/gh0stzk/dotfiles
 
 bin="$HOME/.config/bspwm/bin"

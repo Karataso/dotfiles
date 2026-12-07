@@ -2,8 +2,6 @@
 # Script to control prefered apps to launch for all themes
 # gh0stzk — GPL-3.0 | https://github.com/gh0stzk/dotfiles
 
-WIDGET_DIR="$HOME/.config/bspwm/eww"
-
 case "$1" in
 	--menu)
 		RofiLauncher --launcher
@@ -76,15 +74,8 @@ case "$1" in
 	--soundcontrol)
 		pavucontrol
 		;;
-		# Eww Widgets
 	--KeyHelp)
 		Help
-		;;
-	--usercard)
-		eww -c "$WIDGET_DIR" open --toggle launchermenu
-		;;
-	--player)
-		eww -c "$WIDGET_DIR" open --toggle music
 		;;
 	*)
 		echo "Invalid Option"

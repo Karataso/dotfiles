@@ -30,8 +30,8 @@ Sunset,echo sunset > ~/.config/bspwm/.rice ; ~/.config/bspwm/bin/Theme.sh,colors
 ^sep()
 
 ^tag(wg)
-User Card,OpenApps --usercard,system-users
-Music Player,OpenApps --player,musique
+System Info,OpenApps --fetch,system-users
+Music Player,OpenApps --music,musique
 
 ^tag(wm)
 Rice Editor,RiceEditor,preferences-desktop-theme

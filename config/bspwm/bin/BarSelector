@@ -89,7 +89,6 @@ if [ -n "$selected" ] && [ "$selected" != "$current_bar" ]; then
     sed -i "s/^main_bar=.*/main_bar=\"$selected\"/" "$rice_config"
 
     polybar-msg cmd quit >/dev/null 2>&1
-    pkill -f "eww.*bar" >/dev/null 2>&1
     pkill -fx "bspc subscribe node_state" >/dev/null 2>&1
 
     main_bar="$selected"

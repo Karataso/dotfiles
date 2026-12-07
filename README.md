@@ -47,8 +47,8 @@ saturated. pick one and switch whenever, no session restart needed.
 
 - **No anime.** The themes, wallpapers and bar art are the non-anime ones; the anime rices and their
   walls are not shipped here.
-- **8 themes and 8 bars instead of 18 of each.** The themes kept are the non-anime ones; the eww
-  dashboard bars and the unused polybars are gone, along with their images.
+- **8 themes and 8 bars instead of 18 of each.** The themes kept are the non-anime ones; the unused
+  bars are gone, along with their images.
 - **kitty only.** alacritty and the "pick your terminal" selector were removed; every launcher, preview
   and floating window opens kitty.
 - **Firefox is ready out of the box.** It is in the package list, set to the built-in Gray theme
@@ -97,7 +97,7 @@ saturated. pick one and switch whenever, no session restart needed.
 - **Keyboard layout with real variants** — `ctrl + alt + k` offers US, Latin American and European
   layouts including the international variants with dead keys and AltGr symbols. The choice is saved and
   re-applied on login, not lost at logout.
-- **Theming modules** for picom, bspwm, polybar, wallpaper, GTK 3, dunst, rofi, kitty, eww, jgmenu,
+- **Theming modules** for picom, bspwm, polybar, wallpaper, GTK 3, dunst, rofi, kitty, jgmenu,
   geany, i3lock-color, mpv and zathura. The cava module ships disabled; the module loader in
   `config/bspwm/config/modules` takes care of the rest.
 - **Zsh** without a plugin manager: completion, syntax highlighting, history substring search and fzf-tab

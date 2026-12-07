@@ -5,7 +5,7 @@
 
 # layout — self-contained bspwm layout engine (replaces bsp-layout).
 # CLI: get | icon | list | next | prev | set <name> — used by a bar
-# (polybar/eww/quickshell) and sxhkd. A single daemon (started from bspwmrc)
+# (polybar or any other status bar) and sxhkd. A single daemon (started from bspwmrc)
 # rebuilds a desktop's tree only when its visible window set changes, so
 # manual swaps survive and desktop focus never reshuffles windows.
 #
@@ -29,7 +29,7 @@ case $0 in
 esac
 
 # Optional: executable called as "$LAYOUT_HOOK <layout>" after every change
-# (e.g. a script doing `eww update layout=...`). Unset = no hook.
+# (e.g. a script updating a status bar layout indicator). Unset = no hook.
 LAYOUT_HOOK="${LAYOUT_HOOK:-}"
 
 focused() { bspc query -D -d focused --names; }
