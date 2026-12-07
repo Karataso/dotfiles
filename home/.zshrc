@@ -99,13 +99,30 @@ function dir_icon {
 PS1='%B%F{blue}%f%b  %B%F{magenta}%n%f%b $(dir_icon)  %B%F{red}%~%f%b${vcs_info_msg_0_} %(?.%B%F{green}.%F{red})%f%b '
 
 # Plugins
-source /usr/share/zsh/plugins/fzf-tab-git/fzf-tab.zsh
-source /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
-source /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
-source /usr/share/zsh/plugins/zsh-history-substring-search/zsh-history-substring-search.zsh
+# Try the packaged location first, then a per-user copy. A plugin that is not
+# installed is skipped instead of printing an error on every new shell.
+_zsh_plugin() {
+  local candidate
+  for candidate in "$@"; do
+    if [[ -r "$candidate" ]]; then
+      source "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
 
-bindkey '^[[A' history-substring-search-up
-bindkey '^[[B' history-substring-search-down
+_zsh_plugin /usr/share/zsh/plugins/fzf-tab-git/fzf-tab.zsh \
+            "$HOME/.local/share/zsh/plugins/fzf-tab-git/fzf-tab.zsh"
+_zsh_plugin /usr/share/zsh/plugins/zsh-autosuggestions/zsh-autosuggestions.zsh
+_zsh_plugin /usr/share/zsh/plugins/zsh-syntax-highlighting/zsh-syntax-highlighting.zsh
+_zsh_plugin /usr/share/zsh/plugins/zsh-history-substring-search/zsh-history-substring-search.zsh
+unset -f _zsh_plugin
+
+if (( $+widgets[history-substring-search-up] )); then
+  bindkey '^[[A' history-substring-search-up
+  bindkey '^[[B' history-substring-search-down
+fi
 bindkey '^[[3~' delete-char
 bindkey "^[[H" beginning-of-line
 bindkey "^[[F" end-of-line

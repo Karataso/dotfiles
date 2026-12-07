@@ -47,9 +47,19 @@ detect_network() {
     # one the kernel would actually route through (best metric).
     net=$(ip route show default 2>/dev/null | awk '{print $5; exit}')
     [ -n "$net" ] && { printf '%s' "$net"; return; }
-    # No default route yet (NetworkManager still starting): any UP link
-    # beats an empty value, which would disable polybar's network module.
-    ip -o link show up 2>/dev/null | awk -F': ' '$2 != "lo" {sub(/@.*/, "", $2); print $2; exit}'
+    # No default route yet (NetworkManager still starting): fall back to any
+    # non-loopback link, even a down one. An empty value would disable
+    # polybar's network module until the bar restarts; if we hand it the
+    # interface now, the module updates by itself once it connects. Prefer a
+    # wireless link so a laptop does not get pinned to a dormant ethernet port.
+    ip -o link 2>/dev/null | awk -F': ' '
+        $2 != "lo" {
+            name = $2; sub(/@.*/, "", name)
+            if (name ~ /^(wlan|wlp|wlx|wifi)/) { print name; found = 1; exit }
+            if (!fallback) fallback = name
+        }
+        END { if (!found && fallback) print fallback }
+    '
 }
 
 detect_graphics_card() {
