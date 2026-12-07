@@ -1,0 +1,32 @@
+{
+  "policies": {
+    "ExtensionSettings": {
+      "proton-theme@mozilla.org": {
+        "installation_mode": "normal_installed",
+        "install_url": "https://addons.mozilla.org/firefox/downloads/latest/firefox-proton/latest.xpi"
+      }
+    },
+    "Preferences": {
+      "browser.theme.content-theme": {
+        "Value": 0,
+        "Status": "user",
+        "Type": "number"
+      },
+      "browser.theme.toolbar-theme": {
+        "Value": 0,
+        "Status": "user",
+        "Type": "number"
+      },
+      "layout.css.prefers-color-scheme.content-override": {
+        "Value": 0,
+        "Status": "user",
+        "Type": "number"
+      },
+      "ui.systemUsesDarkTheme": {
+        "Value": 1,
+        "Status": "user",
+        "Type": "number"
+      }
+    }
+  }
+}

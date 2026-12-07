@@ -51,8 +51,10 @@ saturated. pick one and switch whenever, no session restart needed.
   dashboard bars and the unused polybars are gone, along with their images.
 - **kitty only.** alacritty and the "pick your terminal" selector were removed; every launcher, preview
   and floating window opens kitty.
-- **No Neovim config, no Firefox theme.** geany is the GUI code editor on offer, Zim handles notes, and
-  `nano` is installed so a fresh system is never without a terminal editor.
+- **Firefox is ready out of the box.** It is in the package list, set to the built-in Gray theme
+  on dark mode, but its normal first-run page is left alone. No Neovim config: geany is the GUI
+  code editor on offer, Zim handles notes, and `nano` is installed so a fresh system is never
+  without a terminal editor.
 - **The keybinds are layered** instead of one flat pile of `super + key`: applications on `ctrl + alt`,
   window and workspace management on `super`, session control on `super + alt`, and `alt + key` acts on
   the focused window. `alt + F1` renders the cheatsheet from `sxhkdrc`, so it cannot drift.
@@ -166,9 +168,11 @@ The installer:
    packages, `chrony`, the microcode for your CPU, `xss-lock`, and `power-profiles-daemon` on
    laptops. Intel graphics get the VAAPI driver, AMD uses the one in mesa. The packages Artix does not
    carry (`deps_artix_aur`) come from the AUR instead,
-3. asks which optional apps to install (Firefox, Geany, Bluetooth), none of them by default,
+3. asks which optional apps to install (Geany, Bluetooth), none of them by default. Firefox is
+   already in the package list and is configured for dark mode with the built-in Gray theme,
 4. backs up existing configs to `~/.RiceBackup/<timestamp>` (optional, asked),
-5. copies `config/*` into `~/.config` and sets up the session, the greeter, MPD, PipeWire and
+5. copies `config/*` into `~/.config` and sets up the session, the greeter (enabled for next boot,
+   but parked with a runit `down` file so it does not grab the tty mid-install), MPD, PipeWire and
    NetworkManager,
 6. changes your login shell to zsh (through `sudo chsh`),
 7. asks about two extras, both off unless you say yes: OnlyOffice, and theming the GRUB boot menu

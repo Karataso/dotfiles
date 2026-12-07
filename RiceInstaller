@@ -32,7 +32,7 @@ step() {
 # copy is downloaded, so the install always matches the code you are reading.
 dots_dir=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
 
-deps_official="base-devel bat bc brightnessctl bspwm dunst eza fastfetch feh ffmpeg ffmpegthumbnailer fzf thunar thunar-archive-plugin tumbler gvfs-mtp git imagemagick jq kitty libgsf libnotify libwebp maim mpc mpd mpv nano networkmanager noto-fonts noto-fonts-emoji ncmpcpp pamixer pacman-contrib papirus-icon-theme pass picom pipewire pipewire-pulse playerctl polybar poppler-glib lxsession python-gobject redshift rofi sxhkd wireplumber xarchiver xclip xdg-desktop-portal xdg-desktop-portal-gtk xdg-user-dirs xdo xdotool xsettingsd xorg-xdpyinfo xorg-xkill xorg-xprop xorg-xrandr xorg-xsetroot xorg-xwininfo xorg-xrdb unzip zim zip zsh zsh-autosuggestions zsh-history-substring-search zsh-syntax-highlighting ttf-inconsolata ttf-jetbrains-mono ttf-jetbrains-mono-nerd ttf-liberation ttf-terminus-nerd ttf-ubuntu-mono-nerd webp-pixbuf-loader alsa-ucm-conf sof-firmware xss-lock libva-utils"
+deps_official="base-devel bat bc brightnessctl bspwm dunst eza fastfetch feh ffmpeg ffmpegthumbnailer firefox fzf thunar thunar-archive-plugin tumbler gvfs-mtp git imagemagick jq kitty libgsf libnotify libwebp maim mpc mpd mpv nano networkmanager noto-fonts noto-fonts-emoji ncmpcpp pamixer pacman-contrib papirus-icon-theme pass picom pipewire pipewire-pulse playerctl polybar poppler-glib lxsession python-gobject redshift rofi sxhkd wireplumber xarchiver xclip xdg-desktop-portal xdg-desktop-portal-gtk xdg-user-dirs xdo xdotool xsettingsd xorg-xdpyinfo xorg-xkill xorg-xprop xorg-xrandr xorg-xsetroot xorg-xwininfo xorg-xrdb unzip zim zip zsh zsh-autosuggestions zsh-history-substring-search zsh-syntax-highlighting ttf-inconsolata ttf-jetbrains-mono ttf-jetbrains-mono-nerd ttf-liberation ttf-terminus-nerd ttf-ubuntu-mono-nerd webp-pixbuf-loader alsa-ucm-conf sof-firmware xss-lock libva-utils"
 # Artix does not carry these Arch packages; the AUR builds provide the same binaries.
 deps_artix_aur="clipcat-perf jgmenu-git xcolor-git lxpolkit-git"
 deps_gh0stzk="gh0stzk-gtk-themes gh0stzk-cursor-qogirr gh0stzk-icons-beautyline gh0stzk-icons-candy gh0stzk-icons-catppuccin-mocha gh0stzk-icons-dracula gh0stzk-icons-glassy gh0stzk-icons-gruvbox-plus-dark gh0stzk-icons-hack gh0stzk-icons-luv gh0stzk-icons-sweet-rainbow gh0stzk-icons-tokyo-night gh0stzk-icons-vimix-white gh0stzk-icons-zafiro gh0stzk-icons-zafiro-purple"
@@ -46,6 +46,20 @@ enable_service() {
         if [ -d "/etc/runit/sv/$svc" ]; then
             sudo ln -sf "/etc/runit/sv/$svc" /etc/runit/runsvdir/default/
             sudo sv start "$svc" 2>/dev/null || true
+            return 0
+        fi
+    done
+    printf "%b\n" "${BLD}${CYE}runit service not found:${CNC} $*"
+    return 1
+}
+
+# link_service <runit-service...>: enable for the next boot, but do not start
+# it now. runsvdir starts a service as soon as its symlink appears, which is
+# not always what an installer wants (LightDM would take over the console).
+link_service() {
+    for svc in "$@"; do
+        if [ -d "/etc/runit/sv/$svc" ]; then
+            sudo ln -sf "/etc/runit/sv/$svc" /etc/runit/runsvdir/default/
             return 0
         fi
     done
@@ -97,8 +111,8 @@ welcome() {
 
 ${BLD}${CGR}  Repositories${CNC}   ${repos_line}
 ${BLD}${CGR}  Packages${CNC}       ${packages_line}
-${BLD}${CGR}  Optional${CNC}       apps are asked, never assumed: browser, editor,
-                     bluetooth
+${BLD}${CGR}  Optional${CNC}       apps are asked, never assumed: editor, bluetooth
+${BLD}${CGR}  Firefox${CNC}        installed with the Gray theme on dark mode
 ${BLD}${CGR}  Config${CNC}         copied from this checkout into ~/.config
 ${BLD}${CGR}  Backup${CNC}         optional, existing configs move to ~/.RiceBackup/<date>
 ${BLD}${CGR}  Login screen${CNC}   LightDM, themed from the active rice
@@ -410,6 +424,7 @@ setup_display_manager() {
 
     # Never fight a display manager the user already has enabled
     dm_enabled=""
+    lightdm_new=0
     for dm in gdm sddm lxdm ly greetd xdm lightdm; do
         if service_enabled "$dm"; then
             dm_enabled="$dm"
@@ -446,6 +461,7 @@ setup_display_manager() {
     fi
 
     # xorg-server is a safety net for minimal installs without X11
+    [ -z "$dm_enabled" ] && lightdm_new=1
     printf "%b\n" "${BLD}${CYE}Installing LightDM...${CNC}"
     dm_packages="lightdm xorg-server lightdm-runit"
     if ! sudo pacman -S --noconfirm --needed $dm_packages; then
@@ -571,7 +587,25 @@ EOF
     sudo /usr/local/bin/dots-greeter 2>/dev/null
 
     printf "%b\n" "${BLD}${CYE}Enabling LightDM...${CNC}"
-    enable_service lightdm
+    if [ "$lightdm_new" = 1 ]; then
+        # runsvdir starts a service as soon as the symlink appears, and the
+        # greeter would grab tty1 in the middle of the install. A `down` file
+        # keeps it parked until final_prompt releases it, so it still starts
+        # on the next boot.
+        sudo touch /etc/runit/sv/lightdm/down
+        if link_service lightdm; then
+            lightdm_deferred=1
+        else
+            sudo rm -f /etc/runit/sv/lightdm/down
+        fi
+    else
+        # It was already enabled. Do not start it here: runsvdir may not have
+        # it running (a reinstall from a bare tty), and `sv start` would hand
+        # the console to the greeter mid-install. Clear any down file a
+        # previous aborted run left behind so the next boot starts it.
+        sudo rm -f /etc/runit/sv/lightdm/down
+        link_service lightdm
+    fi
 
     printf "%b\n\n" "${BLD}${CGR}LightDM is enabled. Pick the 'Bspwm' session at the login screen.${CNC}"
     sleep 3
@@ -696,7 +730,6 @@ install_optional_apps() {
     step "Optional applications"
     sleep 2
 
-    ask_install "Web browser? (firefox)" firefox
     ask_install "Text editor? (geany)" geany
 
     if ask_yes "Bluetooth? (bluez, for the bluetooth menu)"; then
@@ -813,6 +846,77 @@ install_optional_extras() {
     sleep 3
 }
 
+configure_firefox() {
+    step "Configuring Firefox"
+    sleep 2
+
+    if ! command -v firefox >/dev/null 2>&1; then
+        printf "%b\n\n" "${BLD}${CYE}Firefox is not installed, skipping its configuration.${CNC}"
+        sleep 2
+        return
+    fi
+    if ! command -v jq >/dev/null 2>&1; then
+        printf "%b\n\n" "${BLD}${CRE}jq is missing, cannot merge the Firefox policy.${CNC}"
+        sleep 2
+        return
+    fi
+
+    policies_dir="/etc/firefox/policies"
+    policies_file="$policies_dir/policies.json"
+    our_policies="$dots_dir/misc/firefox/policies.json"
+    distro_policies="/usr/lib/firefox/distribution/policies.json"
+
+    if [ ! -f "$our_policies" ]; then
+        printf "%b\n\n" "${BLD}${CRE}Missing $our_policies, skipping Firefox configuration.${CNC}"
+        sleep 2
+        return
+    fi
+
+    # Firefox reads either the package's distribution file or this one, not
+    # both. Start from the package's policies (update/telemetry settings) and
+    # add ours, so the rice does not silently turn those back on.
+    tmp_policy=$(mktemp)
+    if [ -f "$distro_policies" ]; then
+        if ! jq -s '.[0] * .[1]' "$distro_policies" "$our_policies" > "$tmp_policy"; then
+            printf "%b\n\n" "${BLD}${CRE}Could not merge the Firefox policies, skipping.${CNC}"
+            rm -f "$tmp_policy"
+            sleep 2
+            return
+        fi
+    else
+        cp "$our_policies" "$tmp_policy"
+    fi
+
+    printf "%b\n" "${BLD}${CYE}Setting the Gray theme and dark mode as Firefox defaults...${CNC}"
+    sudo mkdir -p "$policies_dir"
+    if [ -f "$policies_file" ] && [ ! -f "${policies_file}.bak" ]; then
+        sudo cp "$policies_file" "${policies_file}.bak"
+    fi
+    if sudo install -m 644 "$tmp_policy" "$policies_file"; then
+        printf "%b\n\n" "${BLD}${CGR}Firefox will open with the Gray theme and dark mode, first-run screen included.${CNC}"
+    else
+        printf "%b\n\n" "${BLD}${CRE}Could not write $policies_file.${CNC}"
+    fi
+    rm -f "$tmp_policy"
+    sleep 2
+}
+
+release_deferred_display_manager() {
+    # setup_display_manager parked LightDM with a runit `down` file so the
+    # greeter would not take over tty1 mid-install. Removing the file lets
+    # runsv start it again; it is left for the next boot instead of being
+    # started here, so the installer never swaps the console for a greeter.
+    if [ "${lightdm_deferred:-0}" = 1 ]; then
+        sudo rm -f /etc/runit/sv/lightdm/down
+        lightdm_deferred=0
+        printf "\n%b\n" "${BLD}${CYE}LightDM is enabled and will start at the next boot.${CNC}"
+    fi
+}
+
+# If the installer dies before final_prompt, still clear the parked greeter;
+# otherwise a Ctrl-C would leave the machine without a display manager.
+trap 'if [ "${lightdm_deferred:-0}" = 1 ]; then sudo rm -f /etc/runit/sv/lightdm/down; fi' EXIT
+
 final_prompt() {
     step "Installation complete"
 
@@ -824,11 +928,13 @@ final_prompt() {
         printf "%b" "${BLD}${CYE}Reboot now?${CNC} [y/N]: "
         read -r yn
         case "$yn" in
-            [Yy]) printf "\n%b\n" "${BLD}${CGR}Initiating reboot...${CNC}"
+            [Yy]) release_deferred_display_manager
+                printf "\n%b\n" "${BLD}${CGR}Initiating reboot...${CNC}"
                 sleep 1
                 sudo reboot
                 break ;;
-            [Nn]|"") printf "\n%b\n\n" "${BLD}${CYE}You really need to reboot bro!!${CNC}"
+            [Nn]|"") release_deferred_display_manager
+                    printf "\n%b\n\n" "${BLD}${CYE}You really need to reboot bro!!${CNC}"
                     break ;;
             *) printf " %b%bError:%b write 'y' or 'n'\n" "${BLD}" "${CRE}" "${CNC}" ;;
         esac
@@ -871,6 +977,7 @@ fi
 
 show_source
 install_optional_apps
+configure_firefox
 
 backup_existing_config
 install_dotfiles
