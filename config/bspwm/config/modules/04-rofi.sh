@@ -18,4 +18,13 @@ textbox {
     background-color: transparent;
     text-color: inherit;
 }
+
+/* The default scrollbar is drawn in the theme's light base colour. Match the
+   rice instead of a white track. */
+scrollbar {
+    background-color: transparent;
+    handle-color: @active;
+    handle-width: 4px;
+    border: 0;
+}
 EOF
