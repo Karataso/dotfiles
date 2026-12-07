@@ -312,7 +312,7 @@ install_dotfiles() {
     done
 
     # Copy files to ~/.config
-    dots_config_dir="bspwm cava clipcat dunst fastfetch geany gtk-3.0 jgmenu kitty mpd mpv ncmpcpp paru zsh zathura"
+    dots_config_dir="bspwm cava clipcat dunst fastfetch geany gtk-3.0 jgmenu kitty mpd mpv nano ncmpcpp paru zsh zathura"
     for dots_cfg in $dots_config_dir; do
         cp -R "$dots_dir/config/$dots_cfg" "$HOME/.config/"
     done
@@ -340,7 +340,9 @@ install_dotfiles() {
         rm -f "$HOME/.config/bspwm/bin/BatteryProfile"
         for bar_cfg in "$HOME"/.config/bspwm/bars/*/modules.ini; do
             [ -f "$bar_cfg" ] || continue
-            sed -i '/^click-left = BatteryProfile$/d' "$bar_cfg"
+            # Strip the click wrapper from the battery formats only; the same
+            # %{A} tag is used by the keyboard and network modules.
+            sed -i '/BatteryProfile/ s/%{A1:BatteryProfile:}//; /BatteryProfile/ s/%{A}$//' "$bar_cfg"
         done
     fi
 

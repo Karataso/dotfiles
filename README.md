@@ -54,7 +54,8 @@ saturated. pick one and switch whenever, no session restart needed.
 - **Firefox is ready out of the box.** It is in the package list, set to the built-in Gray theme
   on dark mode, but its normal first-run page is left alone. No Neovim config: geany is the GUI
   code editor on offer, Zim handles notes, and `nano` is installed so a fresh system is never
-  without a terminal editor.
+  without a terminal editor. Its shipped `~/.config/nano/nanorc` switches to modern bindings
+  (^S save, ^Q quit, ^Z undo) and the current rice's palette.
 - **The keybinds are layered** instead of one flat pile of `super + key`: applications on `ctrl + alt`,
   window and workspace management on `super`, session control on `super + alt`, and `alt + key` acts on
   the focused window. `alt + F1` renders the cheatsheet from `sxhkdrc`, so it cannot drift.

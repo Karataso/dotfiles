@@ -1,0 +1,100 @@
+# ~/.config/nano/nanorc — a more conventional editor for a rice setup.
+#
+# Every option here is documented in `man nanorc`. Things worth knowing:
+#   * The bindings below mimic the "modern" shortcut set: ^S save, ^Q quit,
+#     ^F find, ^Z undo, ^Y redo, ^X/^C/^V cut/copy/paste, ^O open, ^T go to
+#     line, ^W write out.
+#   * The colour values below are three-digit hex (`#rgb`) because that is
+#     the only hex form nano understands. They are the Yamaku/Gruvbox palette
+#     approximated to 4 bits per channel; change them if you switch rices.
+
+# ---------------------------------------------------------------------------
+# Bindings
+# ---------------------------------------------------------------------------
+# nano 9.x has --modernbindings on the command line but, annoyingly, no
+# equivalent nanorc option, so the same map is spelled out here.
+bind ^S savefile main          # save
+bind ^Q exit main              # quit
+bind ^F whereis main           # find
+bind ^G findnext main          # find next
+bind ^B wherewas main          # find previous
+bind ^D findprevious main      # previous match
+bind ^R replace main           # search and replace
+bind ^Z undo main              # undo
+bind ^Y redo main              # redo
+bind ^X cut main               # cut
+bind ^C copy main              # copy
+bind ^V paste main             # paste
+bind ^A mark main              # start/stop selection
+bind ^O insert main            # open a file
+bind ^W writeout main          # save as
+bind ^T gotoline main          # go to line
+bind ^P location main          # cursor position
+bind ^E execute main           # run a command / filter buffer
+
+# F-keys stay useful even though the help lines are hidden.
+bind F1 help main
+bind F2 savefile main
+bind F3 whereis main
+bind F4 findnext main
+# ^Z is undo now, so keep suspension on Meta-Z.
+bind M-Z suspend main
+
+# ---------------------------------------------------------------------------
+# Editing behaviour
+# ---------------------------------------------------------------------------
+set linenumbers
+set mouse
+set smarthome              # Home goes to the first non-blank, then column 1
+set autoindent
+set tabsize 4
+set tabstospaces           # tabs become four spaces (change if you want tabs)
+unset breaklonglines       # never insert newlines into code
+set softwrap               # display long lines wrapped instead
+set atblanks               # wrap at spaces, not mid-word
+set jumpyscrolling         # scroll half a screen instead of one line
+set afterends              # Ctrl+Right stops at word ends
+set wordbounds
+set zap                    # Backspace/Delete remove a selection
+set matchbrackets "(<[{)>]}"
+set colonparsing           # `nano file.c:42` opens at line 42
+set trimblanks             # strip trailing spaces on wrapped lines
+
+# ---------------------------------------------------------------------------
+# UI and session state
+# ---------------------------------------------------------------------------
+set minibar                # filename + line/column in the bottom bar
+set constantshow
+set stateflags
+set indicator              # position/portion scrollbar on the right
+set guidestripe 80         # faint guide at the classic code width
+set nohelp                 # hide the two rows of shortcut hints (F1 helps)
+set showcursor
+set historylog             # remember search/replace history
+set positionlog            # reopen files where the cursor was
+
+# ---------------------------------------------------------------------------
+# Colours (Yamaku / Gruvbox approximated to #rgb)
+# ---------------------------------------------------------------------------
+set titlecolor     bold,#fed,#333
+set minicolor      bold,#fed,#333
+set statuscolor    bold,#fed,#333
+set promptcolor    bold,#222,#da2
+set errorcolor     bold,#fed,#c21
+set selectedcolor  bold,#fed,#444
+set stripecolor    ,#333
+set numbercolor    #a88
+set keycolor       #458
+set functioncolor  #8a9
+set scrollercolor  #444,#222
+set spotlightcolor #222,#da2
+
+# ---------------------------------------------------------------------------
+# Syntax highlighting
+# ---------------------------------------------------------------------------
+include "/usr/share/nano/*.nanorc"
+include "/usr/share/nano/extra/*.nanorc"
+
+# jq is in the package list, so JSON gets format (M-F) and lint (M-B).
+extendsyntax json formatter "jq ."
+extendsyntax json linter "jq empty"
