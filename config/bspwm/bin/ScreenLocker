@@ -4,6 +4,9 @@
 # light text and circle have contrast no matter how bright or busy the picture
 # is, so the palette stays fixed instead of following the rice's theme.
 #
+# Run with --preview to open the generated background (no locking), then edit
+# the card_* values below and preview again until the placement looks right.
+#
 # The old version screenshotted the X server with maim and blurred it on every
 # lock. On suspend the server can already be blanked, so the shot came out black
 # or the pipeline failed. Instead the wallpaper file is blurred once and cached,
@@ -17,14 +20,24 @@ wrong=#ff7a90
 date=#d3d6dd
 verify=#7ee787
 
+# Card geometry, as percentages of the blurred image. Nudge by 0.1 for roughly
+# 1-2 px at 1080p. Editing any of these rebuilds the cached card on next lock.
+card_x1=12.0      # left edge
+card_x2=38.0      # right edge
+card_y1=27.0      # top edge
+card_y2=80.0      # bottom edge
+card_radius=3.0   # corner radius
+
 image=""
 state="$HOME/.config/bspwm/config/current_wall"
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/bspwm/lockscreen"
 if command -v magick >/dev/null 2>&1 && [ -r "$state" ]; then
     wall=$(tr -d '\r\n' < "$state")
     if [ -n "$wall" ] && [ -f "$wall" ]; then
-        # card2 versions the cache whenever the card geometry changes.
-        key=$(printf '%s:%s:card2' "$wall" "$(stat -c %Y "$wall" 2>/dev/null)" | md5sum | cut -d' ' -f1)
+        # The geometry is part of the key, so tweaking the card above rebuilds
+        # it instead of showing the old cached position (card3 = code version).
+        key=$(printf '%s:%s:card3:%s,%s,%s,%s,%s' "$wall" "$(stat -c %Y "$wall" 2>/dev/null)" \
+            "$card_x1" "$card_x2" "$card_y1" "$card_y2" "$card_radius" | md5sum | cut -d' ' -f1)
         image="$cache/$key.png"
         if [ ! -s "$image" ]; then
             mkdir -p "$cache" 2>/dev/null
@@ -35,12 +48,12 @@ if command -v magick >/dev/null 2>&1 && [ -r "$state" ]; then
                 h=$(identify -format %h "$base" 2>/dev/null)
             fi
             if [ -n "$w" ] && [ -n "$h" ]; then
-                # Percentages mirror the layout below: the clock sits at 25% x
-                # and 36% y, prompts run down to 76% y. The card needs to cover
-                # them plus the indicator, so it spans 12-38% x and 27-80% y.
-                x1=$((w * 12 / 100)); x2=$((w * 38 / 100))
-                y1=$((h * 27 / 100)); y2=$((h * 80 / 100))
-                radius=$((h * 3 / 100))
+                set -- $(LC_ALL=C awk -v w="$w" -v h="$h" \
+                    -v ax="$card_x1" -v bx="$card_x2" \
+                    -v ay="$card_y1" -v by="$card_y2" -v rr="$card_radius" \
+                    'BEGIN { printf "%d %d %d %d %d\n",
+                        w*ax/100, w*bx/100, h*ay/100, h*by/100, h*rr/100 }')
+                x1=$1; x2=$2; y1=$3; y2=$4; radius=$5
                 # A faint edge keeps it reading as a UI panel instead of a
                 # vignette that looks like part of the picture; just enough
                 # blur so the corners are not cut out with scissors.
@@ -58,6 +71,18 @@ if command -v magick >/dev/null 2>&1 && [ -r "$state" ]; then
             [ -n "$image" ] && find "$cache" -type f ! -name "$key.png" -delete 2>/dev/null
         fi
     fi
+fi
+
+# --preview: show the generated background. The real text is not drawn here,
+# but the clock sits at 25% x / 36% y and the prompts run down to 76% y.
+if [ "$1" = "--preview" ]; then
+    if [ -z "$image" ]; then
+        printf '%s\n' "No card: wallpaper or ImageMagick unavailable." >&2
+        exit 1
+    fi
+    printf '%s\n' "$image"
+    command -v feh >/dev/null 2>&1 && exec feh --fullscreen "$image"
+    exit 0
 fi
 
 # Positions and sizes scale with the screen instead of being hardcoded.
