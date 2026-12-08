@@ -223,6 +223,12 @@ if has_battery; then
         > "$MNT/etc/elogind/logind.conf.d/10-lid.conf"
 fi
 
+# The power key opens the rice's power menu through sxhkd; stop elogind from
+# powering the machine off underneath the menu.
+mkdir -p "$MNT/etc/elogind/logind.conf.d"
+printf '[Login]\nHandlePowerKey=ignore\n' \
+    > "$MNT/etc/elogind/logind.conf.d/10-powerkey.conf"
+
 # CPU microcode fixes stability and security bugs that the kernel cannot.
 ucode_pkg=""
 grep -qm1 GenuineIntel /proc/cpuinfo && ucode_pkg=intel-ucode

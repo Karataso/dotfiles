@@ -688,6 +688,13 @@ configure_services() {
             sudo tee /etc/elogind/logind.conf.d/10-lid.conf >/dev/null
     fi
 
+    # The power key opens the rice's power menu through sxhkd. elogind would
+    # otherwise power the machine off underneath it, so tell it to leave the
+    # key alone and let the desktop handle it.
+    sudo mkdir -p /etc/elogind/logind.conf.d
+    printf '[Login]\nHandlePowerKey=ignore\n' |
+        sudo tee /etc/elogind/logind.conf.d/10-powerkey.conf >/dev/null
+
     if has_battery && command -v powerprofilesctl >/dev/null 2>&1; then
         printf "%b\n" "${BLD}${CYE}Enabling power profiles...${CNC}"
         enable_service power-profiles-daemon

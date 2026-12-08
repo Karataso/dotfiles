@@ -84,6 +84,8 @@ saturated. pick one and switch whenever, no session restart needed.
 - **Laptop power profiles** — on a machine with a battery, a periodic check switches to `performance`
   while plugged in and `power-saver` on battery, and notifies only when the profile actually changes. A
   second check warns once at 15% and once at 5% per discharge, so the screen never dies silently.
+- **Power button** — opens the same menu as `ctrl` + `alt` + `p` instead of hard-powering off:
+  elogind is told to ignore the key (`HandlePowerKey=ignore`) and sxhkd opens the menu.
 - **Laptop hardware** — closing the lid suspends on battery and AC, `xss-lock` runs the i3lock screen
   on idle and before sleep, and the last brightness comes back at login. The locker blurs the current
   wallpaper and bakes a soft dark card behind the clock and prompts, so the light text stays readable
