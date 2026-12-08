@@ -1,9 +1,5 @@
 #!/bin/sh
 
-sed -i "$HOME"/.config/bspwm/bin/ScreenLocker \
-    -e "s/bg=.*/bg=${sl_bg}/" \
-    -e "s/fg=.*/fg=${sl_fg}/" \
-    -e "s/ring=.*/ring=${sl_ring}/" \
-    -e "s/wrong=.*/wrong=${sl_wrong}/" \
-    -e "s/date=.*/date=${sl_date}/" \
-    -e "s/verify=.*/verify=${sl_verify}/"
+# ScreenLocker keeps a fixed light-on-dark palette: a soft dark card is baked
+# into the blurred wallpaper, so its text stays readable on any picture. The
+# rice's colours are deliberately not copied into the locker anymore.

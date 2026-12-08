@@ -84,8 +84,10 @@ saturated. pick one and switch whenever, no session restart needed.
 - **Laptop power profiles** — on a machine with a battery, a periodic check switches to `performance`
   while plugged in and `power-saver` on battery, and notifies only when the profile actually changes. A
   second check warns once at 15% and once at 5% per discharge, so the screen never dies silently.
-- **Laptop hardware** — closing the lid suspends on battery and AC, `xss-lock` runs the themed i3lock
-  screen on idle and before sleep, and the last brightness comes back at login. Lid rules and power
+- **Laptop hardware** — closing the lid suspends on battery and AC, `xss-lock` runs the i3lock screen
+  on idle and before sleep, and the last brightness comes back at login. The locker blurs the current
+  wallpaper and bakes a soft dark card behind the clock and prompts, so the light text stays readable
+  on any wallpaper instead of relying on the rice's colours. Lid rules and power
   profiles only apply when the machine actually has a battery. Click the battery in the bar to pick a
   power profile: the choice is a temporary override and the automatic charger rule resumes as soon as
   you plug or unplug.
