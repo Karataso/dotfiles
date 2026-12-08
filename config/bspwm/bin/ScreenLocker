@@ -23,8 +23,8 @@ cache="${XDG_CACHE_HOME:-$HOME/.cache}/bspwm/lockscreen"
 if command -v magick >/dev/null 2>&1 && [ -r "$state" ]; then
     wall=$(tr -d '\r\n' < "$state")
     if [ -n "$wall" ] && [ -f "$wall" ]; then
-        # card1 versions the cache whenever the card geometry changes.
-        key=$(printf '%s:%s:card1' "$wall" "$(stat -c %Y "$wall" 2>/dev/null)" | md5sum | cut -d' ' -f1)
+        # card2 versions the cache whenever the card geometry changes.
+        key=$(printf '%s:%s:card2' "$wall" "$(stat -c %Y "$wall" 2>/dev/null)" | md5sum | cut -d' ' -f1)
         image="$cache/$key.png"
         if [ ! -s "$image" ]; then
             mkdir -p "$cache" 2>/dev/null
@@ -41,10 +41,14 @@ if command -v magick >/dev/null 2>&1 && [ -r "$state" ]; then
                 x1=$((w * 12 / 100)); x2=$((w * 38 / 100))
                 y1=$((h * 27 / 100)); y2=$((h * 80 / 100))
                 radius=$((h * 3 / 100))
+                # A faint edge keeps it reading as a UI panel instead of a
+                # vignette that looks like part of the picture; just enough
+                # blur so the corners are not cut out with scissors.
                 magick "$base" \
-                    \( -size "${w}x${h}" xc:none -fill 'rgba(10,12,18,0.62)' \
+                    \( -size "${w}x${h}" xc:none -fill 'rgba(10,12,18,0.56)' \
+                       -stroke 'rgba(255,255,255,0.10)' -strokewidth 1 \
                        -draw "roundrectangle $x1,$y1 $x2,$y2 $radius,$radius" \
-                       -blur 0x8 \) \
+                       -blur 0x3 \) \
                     -compose over -composite "$image" 2>/dev/null || image=""
             else
                 image=""
