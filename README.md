@@ -87,8 +87,8 @@ saturated. pick one and switch whenever, no session restart needed.
 - **Power button** — opens the same menu as `ctrl` + `alt` + `p` instead of hard-powering off:
   elogind is told to ignore the key (`HandlePowerKey=ignore`) and sxhkd opens the menu.
 - **Laptop hardware** — closing the lid suspends on battery and AC, `xss-lock` runs the i3lock screen
-  on idle and before sleep, and the last brightness comes back at login. The locker blurs the current
-  wallpaper and bakes a soft dark card behind the clock and prompts, so the light text stays readable
+  on idle and before sleep, and the last brightness comes back at login. The locker keeps the wallpaper
+  sharp and frosts a soft dark card behind the clock and prompts, so the light text stays readable
   on any wallpaper instead of relying on the rice's colours. Lid rules and power
   profiles only apply when the machine actually has a battery. Click the battery in the bar to pick a
   power profile: the choice is a temporary override and the automatic charger rule resumes as soon as

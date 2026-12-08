@@ -32,7 +32,7 @@ step() {
 # copy is downloaded, so the install always matches the code you are reading.
 dots_dir=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
 
-deps_official="base-devel bat bc brightnessctl bspwm dunst eza fastfetch feh ffmpeg ffmpegthumbnailer firefox fzf thunar thunar-archive-plugin tumbler gvfs-mtp git imagemagick jq kitty libgsf libnotify libwebp maim mpc mpd mpv nano networkmanager noto-fonts noto-fonts-emoji ncmpcpp pamixer pacman-contrib papirus-icon-theme pass picom pipewire pipewire-pulse playerctl polybar poppler-glib lxsession python-gobject redshift rofi sxhkd wireplumber xarchiver xclip xdg-desktop-portal xdg-desktop-portal-gtk xdg-user-dirs xdo xdotool xsettingsd xorg-xdpyinfo xorg-xkill xorg-xprop xorg-xrandr xorg-xsetroot xorg-xwininfo xorg-xrdb unzip zim zip zsh zsh-autosuggestions zsh-history-substring-search zsh-syntax-highlighting ttf-inconsolata ttf-jetbrains-mono ttf-jetbrains-mono-nerd ttf-liberation ttf-terminus-nerd ttf-ubuntu-mono-nerd webp-pixbuf-loader alsa-ucm-conf sof-firmware libva-utils glib2 libxcb xcb-util"
+deps_official="base-devel bat bc brightnessctl bspwm dunst eza fastfetch feh ffmpeg ffmpegthumbnailer firefox fzf thunar thunar-archive-plugin tumbler gvfs-mtp git imagemagick jq kitty libgsf libnotify libwebp maim mpc mpd mpv nano networkmanager noto-fonts noto-fonts-emoji ncmpcpp pamixer pacman-contrib papirus-icon-theme pass picom pipewire pipewire-pulse playerctl polybar poppler-glib lxsession python-gobject redshift rofi sxhkd wireplumber xarchiver xclip xdg-desktop-portal xdg-desktop-portal-gtk xdg-user-dirs xdo xdotool xsettingsd xorg-xdpyinfo xorg-xkill xorg-xprop xorg-xrandr xorg-xsetroot xorg-xwininfo xorg-xrdb unzip zim zip zsh zsh-autosuggestions zsh-history-substring-search zsh-syntax-highlighting ttf-inconsolata ttf-jetbrains-mono ttf-jetbrains-mono-nerd ttf-liberation ttf-terminus-nerd ttf-ubuntu-mono-nerd webp-pixbuf-loader alsa-utils alsa-ucm-conf sof-firmware libva-utils glib2 libxcb xcb-util"
 # Artix does not carry these Arch packages; the AUR builds provide the same binaries.
 deps_artix_aur="clipcat-perf jgmenu-git xcolor-git lxpolkit-git"
 deps_gh0stzk="gh0stzk-gtk-themes gh0stzk-cursor-qogirr gh0stzk-icons-beautyline gh0stzk-icons-candy gh0stzk-icons-catppuccin-mocha gh0stzk-icons-dracula gh0stzk-icons-glassy gh0stzk-icons-gruvbox-plus-dark gh0stzk-icons-hack gh0stzk-icons-luv gh0stzk-icons-sweet-rainbow gh0stzk-icons-tokyo-night gh0stzk-icons-vimix-white gh0stzk-icons-zafiro gh0stzk-icons-zafiro-purple"
@@ -357,15 +357,21 @@ install_dotfiles() {
         done
     done
 
-    # The battery profile picker only makes sense on a laptop. Desktops keep
-    # the battery module (polybar just shows nothing) but lose the click target.
+    # Battery-only helpers: the profile picker, the automatic charger rule and
+    # the low-battery warning have nothing to do on a desktop. Remove them and
+    # keep their bar click target out of the config entirely.
     if ! has_battery; then
-        rm -f "$HOME/.config/bspwm/bin/BatteryProfile"
+        rm -f "$HOME/.config/bspwm/bin/BatteryProfile" \
+              "$HOME/.config/bspwm/bin/BatteryNotify" \
+              "$HOME/.config/bspwm/bin/PowerProfile" \
+              "$HOME/.config/bspwm/config/rofi-themes/BatteryProfile.rasi"
         for bar_cfg in "$HOME"/.config/bspwm/bars/*/modules.ini; do
             [ -f "$bar_cfg" ] || continue
             # Strip the click wrapper from the battery formats only; the same
-            # %{A} tag is used by the keyboard and network modules.
-            sed -i '/BatteryProfile/ s/%{A1:BatteryProfile:}//; /BatteryProfile/ s/%{A}$//' "$bar_cfg"
+            # %{A} tag is used by the keyboard and network modules. Keep both
+            # edits under one address: removing BatteryProfile first would
+            # stop the second address from matching, leaving a stray %{A}.
+            sed -i '/BatteryProfile/ { s/%{A1:BatteryProfile:}//; s/%{A}$//; }' "$bar_cfg"
         done
     fi
 

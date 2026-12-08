@@ -1,7 +1,8 @@
 #!/bin/sh
-# SessionTimers - the three periodic jobs: power profile, battery warning and
-# updates. bspwmrc starts this so the jobs inherit DISPLAY and the session bus
-# (notify-send and polybar-msg need them) and stop when bspwm does.
+# SessionTimers - the periodic jobs: power profile and battery warning on
+# laptops, updates everywhere. bspwmrc starts this so the jobs inherit DISPLAY
+# and the session bus (notify-send and polybar-msg need them) and stop when
+# bspwm does.
 # gh0stzk — GPL-3.0 | https://github.com/gh0stzk/dotfiles
 
 bin="$HOME/.config/bspwm/bin"
@@ -9,9 +10,9 @@ tick=0
 
 while pgrep -x bspwm >/dev/null 2>&1; do
     # 10s tick: power profile each tick, battery each minute, updates every
-    # 15 minutes (90 ticks).
-    "$bin"/PowerProfile
-    [ $((tick % 6)) -eq 0 ] && "$bin"/BatteryNotify
+    # 15 minutes (90 ticks). The battery helpers are absent on desktops.
+    [ -x "$bin"/PowerProfile ] && "$bin"/PowerProfile
+    [ $((tick % 6)) -eq 0 ] && [ -x "$bin"/BatteryNotify ] && "$bin"/BatteryNotify
     [ $((tick % 90)) -eq 0 ] && "$bin"/Updates --sync-polybar
     tick=$((tick + 1))
     sleep 10
