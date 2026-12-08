@@ -169,9 +169,11 @@ The installer:
 1. adds the gh0stzk repository,
 2. installs the package lists in `RiceInstaller` (`deps_official`, `deps_gh0stzk`, `deps_aur`,
    `deps_artix_aur`) — `--needed`, so anything already present is skipped — plus the runit service
-   packages, `chrony`, the microcode for your CPU, `xss-lock`, and `power-profiles-daemon` on
-   laptops. Intel graphics get the VAAPI driver, AMD uses the one in mesa. The packages Artix does not
-   carry (`deps_artix_aur`) come from the AUR instead,
+   packages, `chrony`, the microcode for your CPU, and `power-profiles-daemon` on laptops. `xss-lock`
+   is built from upstream 0.4.0 with the base-devel toolchain, because Artix has no package for it and
+   the AUR builds still depend on systemd (0.4.0 only needs GLib/GDBus). Intel graphics get the VAAPI
+   driver, AMD uses the one in mesa. The packages Artix does not carry (`deps_artix_aur`) come from the
+   AUR instead,
 3. asks which optional apps to install (Geany, Bluetooth), none of them by default. Firefox is
    already in the package list and is configured for dark mode with the built-in Gray theme,
 4. backs up existing configs to `~/.RiceBackup/<timestamp>` (optional, asked),

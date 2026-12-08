@@ -32,7 +32,7 @@ step() {
 # copy is downloaded, so the install always matches the code you are reading.
 dots_dir=$(cd "$(dirname "$0")" 2>/dev/null && pwd)
 
-deps_official="base-devel bat bc brightnessctl bspwm dunst eza fastfetch feh ffmpeg ffmpegthumbnailer firefox fzf thunar thunar-archive-plugin tumbler gvfs-mtp git imagemagick jq kitty libgsf libnotify libwebp maim mpc mpd mpv nano networkmanager noto-fonts noto-fonts-emoji ncmpcpp pamixer pacman-contrib papirus-icon-theme pass picom pipewire pipewire-pulse playerctl polybar poppler-glib lxsession python-gobject redshift rofi sxhkd wireplumber xarchiver xclip xdg-desktop-portal xdg-desktop-portal-gtk xdg-user-dirs xdo xdotool xsettingsd xorg-xdpyinfo xorg-xkill xorg-xprop xorg-xrandr xorg-xsetroot xorg-xwininfo xorg-xrdb unzip zim zip zsh zsh-autosuggestions zsh-history-substring-search zsh-syntax-highlighting ttf-inconsolata ttf-jetbrains-mono ttf-jetbrains-mono-nerd ttf-liberation ttf-terminus-nerd ttf-ubuntu-mono-nerd webp-pixbuf-loader alsa-ucm-conf sof-firmware xss-lock libva-utils"
+deps_official="base-devel bat bc brightnessctl bspwm dunst eza fastfetch feh ffmpeg ffmpegthumbnailer firefox fzf thunar thunar-archive-plugin tumbler gvfs-mtp git imagemagick jq kitty libgsf libnotify libwebp maim mpc mpd mpv nano networkmanager noto-fonts noto-fonts-emoji ncmpcpp pamixer pacman-contrib papirus-icon-theme pass picom pipewire pipewire-pulse playerctl polybar poppler-glib lxsession python-gobject redshift rofi sxhkd wireplumber xarchiver xclip xdg-desktop-portal xdg-desktop-portal-gtk xdg-user-dirs xdo xdotool xsettingsd xorg-xdpyinfo xorg-xkill xorg-xprop xorg-xrandr xorg-xsetroot xorg-xwininfo xorg-xrdb unzip zim zip zsh zsh-autosuggestions zsh-history-substring-search zsh-syntax-highlighting ttf-inconsolata ttf-jetbrains-mono ttf-jetbrains-mono-nerd ttf-liberation ttf-terminus-nerd ttf-ubuntu-mono-nerd webp-pixbuf-loader alsa-ucm-conf sof-firmware libva-utils glib2 libxcb xcb-util"
 # Artix does not carry these Arch packages; the AUR builds provide the same binaries.
 deps_artix_aur="clipcat-perf jgmenu-git xcolor-git lxpolkit-git"
 deps_gh0stzk="gh0stzk-gtk-themes gh0stzk-cursor-qogirr gh0stzk-icons-beautyline gh0stzk-icons-candy gh0stzk-icons-catppuccin-mocha gh0stzk-icons-dracula gh0stzk-icons-glassy gh0stzk-icons-gruvbox-plus-dark gh0stzk-icons-hack gh0stzk-icons-luv gh0stzk-icons-sweet-rainbow gh0stzk-icons-tokyo-night gh0stzk-icons-vimix-white gh0stzk-icons-zafiro gh0stzk-icons-zafiro-purple"
@@ -168,6 +168,29 @@ ensure_paru() {
     git clone https://aur.archlinux.org/paru.git "$paru_build/paru" &&
         ( cd "$paru_build/paru" && makepkg -si --noconfirm )
     rm -rf "$paru_build"
+}
+
+# Artix has no xss-lock package, so build the upstream release instead. 0.4.0
+# talks to logind over GLib/GDBus (no systemd dependency), unlike the AUR git
+# builds that still pull systemd; it compiles with the base-devel toolchain.
+install_xss_lock() {
+    command -v xss-lock >/dev/null 2>&1 && return
+
+    printf "%b\n" "${BLD}${CYE}Building xss-lock for idle and sleep locking...${CNC}"
+    xss_build=$(mktemp -d)
+    printf '%s\n' '#define APP_NAME "xss-lock"' '#define VERSION "0.4.0"' \
+        '#define XCB_POLL_FOR_QUEUED_EVENT 1' > "$xss_build/config.h"
+    if git clone --depth=1 --branch v0.4.0 https://github.com/wavexx/xss-lock.git "$xss_build/src" &&
+        cc -O2 -I"$xss_build" -I"$xss_build/src/src" -o "$xss_build/xss-lock" \
+            "$xss_build/src/src/xss-lock.c" "$xss_build/src/src/xcb_utils.c" \
+            $(pkg-config --cflags --libs glib-2.0 gio-unix-2.0 xcb xcb-aux xcb-event xcb-screensaver) &&
+        sudo install -Dm755 "$xss_build/xss-lock" /usr/local/bin/xss-lock; then
+        printf "%b\n" "${BLD}${CGR}xss-lock installed.${CNC}"
+    else
+        printf "%b\n" "${BLD}${CRE}Could not build xss-lock; idle and sleep locking stay off.${CNC}"
+    fi
+    rm -rf "$xss_build"
+    sleep 2
 }
 
 # install_packages <step title> <pacman|aur> <packages...>
@@ -995,6 +1018,7 @@ install_packages "Installing the runit service packages" pacman "$runit_deps"
 install_packages "Installing the gh0stzk packages" pacman "$deps_gh0stzk"
 ensure_paru
 install_packages "Installing the AUR packages" aur "$deps_aur $deps_artix_aur"
+install_xss_lock
 
 # Microcode only reaches the boot menu once grub.cfg is rebuilt.
 if [ -n "$ucode_pkg" ] && [ -f /boot/grub/grub.cfg ] && command -v grub-mkconfig >/dev/null 2>&1; then
