@@ -20,70 +20,18 @@ wrong=#ff7a90
 date=#d3d6dd
 verify=#7ee787
 
-# Card geometry, as percentages of the blurred image. Nudge by 0.1 for roughly
-# 1-2 px at 1080p. Editing any of these rebuilds the cached card on next lock.
-card_x1=12.0      # left edge
-card_x2=38.0      # right edge
-card_y1=27.0      # top edge
-card_y2=80.0      # bottom edge
-card_radius=3.0   # corner radius
+# Card geometry. The card is not placed by hand: it is built around the text
+# block, centred on the clock and padded equally. Its width is the clock string
+# (five monospaced characters = 3 * font size) plus padding; its height runs
+# from the clock's ink top to the prompt's descender. The values are percentages
+# of the clock font size, so the two stay aligned at any resolution.
+card_pad_x=30      # horizontal padding
+card_pad_y=30      # vertical padding
+card_radius=22     # corner radius
 
 image=""
 state="$HOME/.config/bspwm/config/current_wall"
 cache="${XDG_CACHE_HOME:-$HOME/.cache}/bspwm/lockscreen"
-if command -v magick >/dev/null 2>&1 && [ -r "$state" ]; then
-    wall=$(tr -d '\r\n' < "$state")
-    if [ -n "$wall" ] && [ -f "$wall" ]; then
-        # The geometry is part of the key, so tweaking the card above rebuilds
-        # it instead of showing the old cached position (card3 = code version).
-        key=$(printf '%s:%s:card3:%s,%s,%s,%s,%s' "$wall" "$(stat -c %Y "$wall" 2>/dev/null)" \
-            "$card_x1" "$card_x2" "$card_y1" "$card_y2" "$card_radius" | md5sum | cut -d' ' -f1)
-        image="$cache/$key.png"
-        if [ ! -s "$image" ]; then
-            mkdir -p "$cache" 2>/dev/null
-            base="$cache/$key.base.png"
-            # Half size is plenty once it is blurred and --scale stretches it.
-            if magick "$wall" -resize 50% -blur 0x6 "$base" 2>/dev/null; then
-                w=$(identify -format %w "$base" 2>/dev/null)
-                h=$(identify -format %h "$base" 2>/dev/null)
-            fi
-            if [ -n "$w" ] && [ -n "$h" ]; then
-                set -- $(LC_ALL=C awk -v w="$w" -v h="$h" \
-                    -v ax="$card_x1" -v bx="$card_x2" \
-                    -v ay="$card_y1" -v by="$card_y2" -v rr="$card_radius" \
-                    'BEGIN { printf "%d %d %d %d %d\n",
-                        w*ax/100, w*bx/100, h*ay/100, h*by/100, h*rr/100 }')
-                x1=$1; x2=$2; y1=$3; y2=$4; radius=$5
-                # A faint edge keeps it reading as a UI panel instead of a
-                # vignette that looks like part of the picture; just enough
-                # blur so the corners are not cut out with scissors.
-                magick "$base" \
-                    \( -size "${w}x${h}" xc:none -fill 'rgba(10,12,18,0.56)' \
-                       -stroke 'rgba(255,255,255,0.10)' -strokewidth 1 \
-                       -draw "roundrectangle $x1,$y1 $x2,$y2 $radius,$radius" \
-                       -blur 0x3 \) \
-                    -compose over -composite "$image" 2>/dev/null || image=""
-            else
-                image=""
-            fi
-            rm -f "$base"
-            # A new wallpaper makes the old blurred copies useless.
-            [ -n "$image" ] && find "$cache" -type f ! -name "$key.png" -delete 2>/dev/null
-        fi
-    fi
-fi
-
-# --preview: show the generated background. The real text is not drawn here,
-# but the clock sits at 25% x / 36% y and the prompts run down to 76% y.
-if [ "$1" = "--preview" ]; then
-    if [ -z "$image" ]; then
-        printf '%s\n' "No card: wallpaper or ImageMagick unavailable." >&2
-        exit 1
-    fi
-    printf '%s\n' "$image"
-    command -v feh >/dev/null 2>&1 && exec feh --fullscreen "$image"
-    exit 0
-fi
 
 # Positions and sizes scale with the screen instead of being hardcoded.
 resolution=$(xrandr 2>/dev/null | grep '\*' | awk '{print $1; exit}')
@@ -96,9 +44,11 @@ CENTER_X=$((SCREEN_WIDTH * 25 / 100))
 TIME_Y=$((SCREEN_HEIGHT * 36 / 100))
 DATE_Y=$((SCREEN_HEIGHT * 42 / 100))
 IND_Y=$((SCREEN_HEIGHT * 56 / 100))
-VERIF_Y=$((SCREEN_HEIGHT * 76 / 100))
+# The greeter and the verifying/wrong messages replace each other, so they all
+# share one baseline. Different Ys made the card look bottom-heavy when idle.
+VERIF_Y=$((SCREEN_HEIGHT * 72 / 100))
 GREETER_Y=$((SCREEN_HEIGHT * 72 / 100))
-WRONG_Y=$((SCREEN_HEIGHT * 76 / 100))
+WRONG_Y=$((SCREEN_HEIGHT * 72 / 100))
 
 # Base sizes are for 1920x1080; bc keeps the scaling exact enough.
 SCALE_FACTOR=$(echo "scale=2; sqrt(($SCREEN_WIDTH * $SCREEN_HEIGHT) / (1920 * 1080))" | bc 2>/dev/null)
@@ -117,6 +67,73 @@ for v in TIME_SIZE DATE_SIZE TEXT_SIZE RADIUS RING_WIDTH; do
         RING_WIDTH) RING_WIDTH=60 ;;
     esac
 done
+
+# Text block bounds in screen pixels. i3lock (cairo) draws from the baseline, so
+# the clock ink rises about 0.74 em above TIME_Y, while a prompt descends about
+# 0.18 em below its baseline.
+CARD_HALF=$(( (150 + card_pad_x) * TIME_SIZE / 100 ))
+CARD_LEFT=$(( CENTER_X - CARD_HALF ))
+CARD_RIGHT=$(( CENTER_X + CARD_HALF ))
+CARD_TOP=$(( TIME_Y - 74 * TIME_SIZE / 100 - card_pad_y * TIME_SIZE / 100 ))
+CARD_BOTTOM=$(( GREETER_Y + 18 * TEXT_SIZE / 100 + card_pad_y * TIME_SIZE / 100 ))
+CARD_RADIUS=$(( card_radius * TIME_SIZE / 100 ))
+
+if command -v magick >/dev/null 2>&1 && [ -r "$state" ]; then
+    wall=$(tr -d '\r\n' < "$state")
+    if [ -n "$wall" ] && [ -f "$wall" ]; then
+        # Screen size and the padding are part of the key, so a resolution
+        # change or a tweak above rebuilds the card (card4 = code version).
+        key=$(printf '%s:%s:card4:%sx%s:%s,%s,%s' "$wall" "$(stat -c %Y "$wall" 2>/dev/null)" \
+            "$SCREEN_WIDTH" "$SCREEN_HEIGHT" "$card_pad_x" "$card_pad_y" "$card_radius" | md5sum | cut -d' ' -f1)
+        image="$cache/$key.png"
+        if [ ! -s "$image" ]; then
+            mkdir -p "$cache" 2>/dev/null
+            base="$cache/$key.base.png"
+            # Half size is plenty once it is blurred and --scale stretches it.
+            if magick "$wall" -resize 50% -blur 0x6 "$base" 2>/dev/null; then
+                w=$(identify -format %w "$base" 2>/dev/null)
+                h=$(identify -format %h "$base" 2>/dev/null)
+            fi
+            if [ -n "$w" ] && [ -n "$h" ]; then
+                # --scale stretches the image to the screen independently on
+                # each axis, so map the screen-space card into image pixels.
+                set -- $(LC_ALL=C awk \
+                    -v l="$CARD_LEFT" -v r="$CARD_RIGHT" -v t="$CARD_TOP" -v b="$CARD_BOTTOM" \
+                    -v rad="$CARD_RADIUS" -v sw="$SCREEN_WIDTH" -v sh="$SCREEN_HEIGHT" \
+                    -v iw="$w" -v ih="$h" \
+                    'BEGIN { printf "%d %d %d %d %d %d\n",
+                        l*iw/sw, r*iw/sw, t*ih/sh, b*ih/sh, rad*iw/sw, rad*ih/sh }')
+                x1=$1; x2=$2; y1=$3; y2=$4; rx=$5; ry=$6
+                # A faint edge keeps it reading as a UI panel instead of a
+                # vignette that looks like part of the picture; just enough
+                # blur so the corners are not cut out with scissors.
+                magick "$base" \
+                    \( -size "${w}x${h}" xc:none -fill 'rgba(10,12,18,0.56)' \
+                       -stroke 'rgba(255,255,255,0.10)' -strokewidth 1 \
+                       -draw "roundrectangle $x1,$y1 $x2,$y2 $rx,$ry" \
+                       -blur 0x3 \) \
+                    -compose over -composite "$image" 2>/dev/null || image=""
+            else
+                image=""
+            fi
+            rm -f "$base"
+            # A new wallpaper makes the old blurred copies useless.
+            [ -n "$image" ] && find "$cache" -type f ! -name "$key.png" -delete 2>/dev/null
+        fi
+    fi
+fi
+
+# --preview: show the generated background. The real text is not drawn here,
+# but the clock sits at 25% x / 36% y and the prompt at 72% y.
+if [ "$1" = "--preview" ]; then
+    if [ -z "$image" ]; then
+        printf '%s\n' "No card: wallpaper or ImageMagick unavailable." >&2
+        exit 1
+    fi
+    printf '%s\n' "$image"
+    command -v feh >/dev/null 2>&1 && exec feh --fullscreen "$image"
+    exit 0
+fi
 
 set -- -n
 if [ -n "$image" ]; then
