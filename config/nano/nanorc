@@ -33,12 +33,12 @@ bind ^P location main          # cursor position
 bind ^E execute main           # run a command / filter buffer
 
 # F-keys stay useful even though the help lines are hidden.
-bind F1 help main
-bind F2 savefile main
-bind F3 whereis main
-bind F4 findnext main
+bind F1 help main              # help
+bind F2 savefile main          # save
+bind F3 whereis main           # find
+bind F4 findnext main          # find next
 # ^Z is undo now, so keep suspension on Meta-Z.
-bind M-Z suspend main
+bind M-Z suspend main          # suspend
 
 # ---------------------------------------------------------------------------
 # Editing behaviour

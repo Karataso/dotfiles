@@ -7,6 +7,7 @@
 SXHKDRC="$HOME/.config/bspwm/config/sxhkdrc"
 THEME="$HOME/.config/bspwm/config/rofi-themes/keybinds.rasi"
 SHARED="$HOME/.config/bspwm/config/rofi-themes/shared.rasi"
+NANORC="$HOME/.config/nano/nanorc"
 HEADER_KEY="active"
 
 [ -r "$SXHKDRC" ] || { notify-send "help" "sxhkdrc not found: $SXHKDRC"; exit 1; }
@@ -16,6 +17,7 @@ HEADER_KEY="active"
 ACCENT=$(sed -n "s/^[[:space:]]*${HEADER_KEY}[[:space:]]*:[[:space:]]*\(#[0-9a-fA-F]\{6\}\).*/\1/p" "$SHARED" 2>/dev/null | head -n 1)
 FONT=$(sed -n 's/^[[:space:]]*font[[:space:]]*:[[:space:]]*"\(.*\) [0-9][0-9.]*".*/\1/p' "$SHARED" 2>/dev/null | head -n 1)
 
+{
 awk -v accent="${ACCENT:-#7aa2f7}" '
     function xmlesc(s) {
         gsub(/&/, "\\&amp;", s)
@@ -41,5 +43,36 @@ awk -v accent="${ACCENT:-#7aa2f7}" '
 
     # Anything else (including a keybind just printed) clears the buffer
     { last = "" }
-' "$SXHKDRC" | rofi -dmenu -markup-rows -i -p "Keybindings" -theme "$THEME" \
+' "$SXHKDRC"
+
+    # The editor's key map, generated from nanorc so it cannot drift from the
+    # real bindings. The stock nano set has no ^S/^Q, but this rice remaps them.
+    if [ -r "$NANORC" ]; then
+        awk -v accent="${ACCENT:-#7aa2f7}" '
+            function xmlesc(s) {
+                gsub(/&/, "\\&amp;", s)
+                gsub(/</, "\\&lt;", s)
+                gsub(/>/, "\\&gt;", s)
+                return s
+            }
+
+            BEGIN {
+                printf "<span size=\"large\" weight=\"bold\" foreground=\"%s\">── Nano (editor) ──</span>\n", accent
+            }
+
+            /^[[:space:]]*bind[[:space:]]+/ {
+                key = $2
+                desc = $0
+                sub(/^[^#]*#[[:space:]]*/, "", desc)
+                if (desc == $0)
+                    desc = $3
+                if (key ~ /^\^./)
+                    key = "Ctrl+" toupper(substr(key, 2, 1))
+                else if (key ~ /^M-./)
+                    key = "Alt+" toupper(substr(key, 3, 1))
+                printf "<b>%-30s</b>  %s\n", xmlesc(key), xmlesc(desc)
+            }
+        ' "$NANORC"
+    fi
+} | rofi -dmenu -markup-rows -i -p "Keybindings" -theme "$THEME" \
     -theme-str "* { font: \"${FONT:-JetBrainsMono NF Bold} 10\"; }"
