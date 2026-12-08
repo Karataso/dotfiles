@@ -1,15 +1,16 @@
 #!/bin/sh
-# ScreenLocker - i3lock-color with a blurred copy of the current wallpaper and
-# a soft dark card behind the clock, ring and prompts. The card guarantees the
-# light text and circle have contrast no matter how bright or busy the picture
-# is, so the palette stays fixed instead of following the rice's theme.
+# ScreenLocker - i3lock-color with the current wallpaper kept sharp and a
+# blurred, dark card behind the clock, ring and prompts. Only the card is
+# frosted; the photo around it stays crisp. The card guarantees the light text
+# and circle have contrast no matter how bright or busy the picture is, so the
+# palette stays fixed instead of following the rice's theme.
 #
 # Run with --preview to open the generated background (no locking), then edit
 # the card_* values below and preview again until the placement looks right.
 #
-# The old version screenshotted the X server with maim and blurred it on every
-# lock. On suspend the server can already be blanked, so the shot came out black
-# or the pipeline failed. Instead the wallpaper file is blurred once and cached,
+# The old version screenshotted the X server with maim on every lock. On
+# suspend the server can already be blanked, so the shot came out black or the
+# pipeline failed. Instead the wallpaper and card are baked once and cached,
 # keyed by its path and mtime, so later locks (including resume) start instantly.
 # gh0stzk — GPL-3.0 | https://github.com/gh0stzk/dotfiles
 
@@ -28,6 +29,7 @@ verify=#7ee787
 card_pad_x=30      # horizontal padding
 card_pad_y=30      # vertical padding
 card_radius=22     # corner radius
+card_blur=10       # blur radius (px at 1080p), applied only inside the card
 
 image=""
 state="$HOME/.config/bspwm/config/current_wall"
@@ -77,47 +79,51 @@ CARD_RIGHT=$(( CENTER_X + CARD_HALF ))
 CARD_TOP=$(( TIME_Y - 74 * TIME_SIZE / 100 - card_pad_y * TIME_SIZE / 100 ))
 CARD_BOTTOM=$(( GREETER_Y + 18 * TEXT_SIZE / 100 + card_pad_y * TIME_SIZE / 100 ))
 CARD_RADIUS=$(( card_radius * TIME_SIZE / 100 ))
+CARD_BLUR=$(echo "$card_blur * $SCALE_FACTOR" | bc 2>/dev/null | cut -d. -f1)
+[ -n "$CARD_BLUR" ] || CARD_BLUR=$card_blur
 
 if command -v magick >/dev/null 2>&1 && [ -r "$state" ]; then
     wall=$(tr -d '\r\n' < "$state")
     if [ -n "$wall" ] && [ -f "$wall" ]; then
-        # Screen size and the padding are part of the key, so a resolution
-        # change or a tweak above rebuilds the card (card4 = code version).
-        key=$(printf '%s:%s:card4:%sx%s:%s,%s,%s' "$wall" "$(stat -c %Y "$wall" 2>/dev/null)" \
-            "$SCREEN_WIDTH" "$SCREEN_HEIGHT" "$card_pad_x" "$card_pad_y" "$card_radius" | md5sum | cut -d' ' -f1)
+        # Screen size, padding and blur are part of the key, so a resolution
+        # change or a tweak above rebuilds the card (card6 = code version).
+        key=$(printf '%s:%s:card6:%sx%s:%s,%s,%s,%s' "$wall" "$(stat -c %Y "$wall" 2>/dev/null)" \
+            "$SCREEN_WIDTH" "$SCREEN_HEIGHT" "$card_pad_x" "$card_pad_y" "$card_radius" "$card_blur" | md5sum | cut -d' ' -f1)
         image="$cache/$key.png"
         if [ ! -s "$image" ]; then
             mkdir -p "$cache" 2>/dev/null
             base="$cache/$key.base.png"
-            # Half size is plenty once it is blurred and --scale stretches it.
-            if magick "$wall" -resize 50% -blur 0x6 "$base" 2>/dev/null; then
+            # Bake at screen resolution: the photo must stay crisp, and the
+            # card coordinates below are then plain screen pixels. Scale to
+            # cover and centre-crop, exactly like the desktop's `feh --bg-fill`,
+            # so the lock screen frames the picture the same way instead of
+            # squashing it to the monitor's aspect ratio.
+            if magick "$wall" -resize "${SCREEN_WIDTH}x${SCREEN_HEIGHT}^" \
+                -gravity center -extent "${SCREEN_WIDTH}x${SCREEN_HEIGHT}" "$base" 2>/dev/null; then
                 w=$(identify -format %w "$base" 2>/dev/null)
                 h=$(identify -format %h "$base" 2>/dev/null)
             fi
             if [ -n "$w" ] && [ -n "$h" ]; then
-                # --scale stretches the image to the screen independently on
-                # each axis, so map the screen-space card into image pixels.
-                set -- $(LC_ALL=C awk \
-                    -v l="$CARD_LEFT" -v r="$CARD_RIGHT" -v t="$CARD_TOP" -v b="$CARD_BOTTOM" \
-                    -v rad="$CARD_RADIUS" -v sw="$SCREEN_WIDTH" -v sh="$SCREEN_HEIGHT" \
-                    -v iw="$w" -v ih="$h" \
-                    'BEGIN { printf "%d %d %d %d %d %d\n",
-                        l*iw/sw, r*iw/sw, t*ih/sh, b*ih/sh, rad*iw/sw, rad*ih/sh }')
-                x1=$1; x2=$2; y1=$3; y2=$4; rx=$5; ry=$6
-                # A faint edge keeps it reading as a UI panel instead of a
-                # vignette that looks like part of the picture; just enough
-                # blur so the corners are not cut out with scissors.
+                # Frost only the card: clone the sharp photo, blur the clone,
+                # keep it inside the rounded rect via an alpha mask, then lay
+                # the dark tint and edge on top. The photo outside the card is
+                # never touched.
                 magick "$base" \
-                    \( -size "${w}x${h}" xc:none -fill 'rgba(10,12,18,0.56)' \
-                       -stroke 'rgba(255,255,255,0.10)' -strokewidth 1 \
-                       -draw "roundrectangle $x1,$y1 $x2,$y2 $rx,$ry" \
-                       -blur 0x3 \) \
-                    -compose over -composite "$image" 2>/dev/null || image=""
+                    \( +clone -blur 0x"$CARD_BLUR" \
+                       \( -size "${w}x${h}" xc:black -fill white \
+                          -draw "roundrectangle $CARD_LEFT,$CARD_TOP $CARD_RIGHT,$CARD_BOTTOM $CARD_RADIUS,$CARD_RADIUS" \) \
+                       -alpha off -compose CopyOpacity -composite \
+                       -fill 'rgba(10,12,18,0.56)' \
+                       -draw "roundrectangle $CARD_LEFT,$CARD_TOP $CARD_RIGHT,$CARD_BOTTOM $CARD_RADIUS,$CARD_RADIUS" \) \
+                    -compose over -composite \
+                    -fill none -stroke 'rgba(255,255,255,0.10)' -strokewidth 1 \
+                    -draw "roundrectangle $CARD_LEFT,$CARD_TOP $CARD_RIGHT,$CARD_BOTTOM $CARD_RADIUS,$CARD_RADIUS" \
+                    "$image" 2>/dev/null || image=""
             else
                 image=""
             fi
             rm -f "$base"
-            # A new wallpaper makes the old blurred copies useless.
+            # A new wallpaper makes the old baked copies useless.
             [ -n "$image" ] && find "$cache" -type f ! -name "$key.png" -delete 2>/dev/null
         fi
     fi
